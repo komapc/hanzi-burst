@@ -17,13 +17,22 @@ const isJson = request => /^application\/json\s*(;|$)/i.test(request.headers.get
 const sameOrigin = request => { const o = request.headers.get('Origin'); return !o || o === new URL(request.url).origin; };
 const COOKIE_WRITES = new Set(['/api/known', '/api/explain', '/api/auth/google', '/api/auth/logout']);
 const today = () => new Date().toISOString().slice(0, 10);
+// Дневной лимит из [vars] wrangler.toml. Не число (опечатка, «unlimited», отрицательное) — берём значение по умолчанию:
+// с NaN сравнение `n > limit` всегда false, и лимит молча выключился бы. "0" — законный способ закрыть всё.
+function dailyLimit(env, name, fallback) {
+  const raw = String(env[name] ?? '').trim();   // в toml можно написать и 15, и "15"
+  if (raw === '') return fallback;
+  if (/^\d+$/.test(raw)) return Number(raw);
+  console.warn(`${name}=${JSON.stringify(env[name])} is not a whole number; using ${fallback}`);
+  return fallback;
+}
 // дневной счётчик: свой у каждого (user_id) и общий на сайт; у перевода и запоминалок счётчики раздельные
 async function overLimit(env, key, all, limit) {
   const bump = id => env.DB.prepare(
     'INSERT INTO usage (user_id, day, n) VALUES (?1, ?2, 1) ON CONFLICT(user_id, day) DO UPDATE SET n = n + 1 RETURNING n'
   ).bind(id, today()).first();
   if ((await bump(key)).n > limit) return true;
-  return (await bump(all)).n > parseInt(env.GLOBAL_DAILY_LIMIT || '300', 10);   // страхует бюджет на весь сайт
+  return (await bump(all)).n > dailyLimit(env, 'GLOBAL_DAILY_LIMIT', 300);   // страхует бюджет на весь сайт
 }
 
 /* ---------- подписанная кука-сессия (HMAC-SHA256) ---------- */
@@ -279,7 +288,7 @@ export default {
       const ctx = await charContext(env, request, b.ch, lang);
       if (!ctx) return json({ error: 'unknown_char', variants: have }, 400);
 
-      if (await overLimit(env, uid, '*', parseInt(env.EXPLAIN_DAILY_LIMIT || '30', 10))) return json({ error: 'rate_limited', variants: have }, 429);
+      if (await overLimit(env, uid, '*', dailyLimit(env, 'EXPLAIN_DAILY_LIMIT', 30))) return json({ error: 'rate_limited', variants: have }, 429);
 
       const clip = (s, n) => String(s || '').slice(0, n);
       const prompt = promptFor({ ch: b.ch, lang, avoid: have.map(v => v.text), ...ctx });
@@ -312,7 +321,7 @@ export default {
       if (!zh || zh.length > 120 || !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(zh)) return json({ error: 'bad_text' }, 400);
 
       // общий счётчик свой ('t:*'): переводы больше не съедают дневной потолок запоминалок
-      if (await overLimit(env, 't:' + uid, 't:*', parseInt(env.EXPLAIN_DAILY_LIMIT || '30', 10))) return json({ error: 'rate_limited' }, 429);
+      if (await overLimit(env, 't:' + uid, 't:*', dailyLimit(env, 'EXPLAIN_DAILY_LIMIT', 30))) return json({ error: 'rate_limited' }, 429);
 
       const target = lang === 'ru' ? 'русский / Russian' : 'English';
       const prompt = `Переведи китайскую или японскую фразу на ${target}. Только перевод, без пояснений, транскрипции и комментариев. / Translate the Chinese or Japanese phrase into ${target}. Output the translation only, no explanations or romanization.

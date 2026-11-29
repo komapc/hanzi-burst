@@ -270,6 +270,45 @@ test('without EXPLAIN_DAILY_LIMIT and GLOBAL_DAILY_LIMIT the limits are 30 per p
   }
 });
 
+test('a limit that is not a whole number falls back to the default instead of switching the limit off', async () => {
+  // parseInt('abc') is NaN, and `n > NaN` is always false: before, a typo in wrangler.toml meant no limit at all.
+  for (const bad of ['abc', 'unlimited', '1e3', '0x10', '-5', '2.5', ' ']) {
+    for (const [send, field, own, all] of LIMITED) {
+      const status = async (name, usage) => {
+        const { env } = fakeEnv({ usage });
+        env[name] = bad;
+        geminiSays(field, 'water');
+        return (await send(env)).status;
+      };
+      assert.equal(await status('EXPLAIN_DAILY_LIMIT', k => (k.startsWith(own) ? 30 : 1)), 200, `${own} ${bad}`);
+      assert.equal(await status('EXPLAIN_DAILY_LIMIT', k => (k.startsWith(own) ? 31 : 1)), 429, `${own} ${bad}`);
+      assert.equal(await status('GLOBAL_DAILY_LIMIT', k => (k === all ? 300 : 1)), 200, `${all} ${bad}`);
+      assert.equal(await status('GLOBAL_DAILY_LIMIT', k => (k === all ? 301 : 1)), 429, `${all} ${bad}`);
+    }
+  }
+});
+
+test('a limit of 0 closes the route, and a number in wrangler.toml works like a string', async () => {
+  for (const [send, field, own, all] of LIMITED) {
+    for (const name of ['EXPLAIN_DAILY_LIMIT', 'GLOBAL_DAILY_LIMIT']) {
+      const { env } = fakeEnv();
+      env[name] = '0';
+      const calls = geminiSays(field, 'water');
+      assert.equal((await send(env)).status, 429, `${name}=0`);
+      assert.equal(calls.length, 0, `${name}=0`);
+    }
+    const status = async (name, value, usage) => {
+      const { env } = fakeEnv({ usage });
+      env[name] = value;
+      geminiSays(field, 'water');
+      return (await send(env)).status;
+    };
+    assert.equal(await status('EXPLAIN_DAILY_LIMIT', 15, k => (k.startsWith(own) ? 15 : 1)), 200, own);
+    assert.equal(await status('EXPLAIN_DAILY_LIMIT', 15, k => (k.startsWith(own) ? 16 : 1)), 429, own);
+    assert.equal(await status('GLOBAL_DAILY_LIMIT', 300, k => (k === all ? 301 : 1)), 429, all);
+  }
+});
+
 /* ---------- 401: /api/known needs a valid session ---------- */
 test('known: a valid session gets in (control for the 401 cases below)', async () => {
   const { env } = fakeEnv(); env.SESSION_SECRET = 's';
