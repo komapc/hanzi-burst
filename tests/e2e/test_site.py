@@ -8,6 +8,7 @@ CI runs them in deploy.yml after the build, before anything is deployed. Locally
 import functools
 import http.server
 import os
+import re
 import threading
 import unittest
 from pathlib import Path
@@ -497,6 +498,15 @@ class Site(unittest.TestCase):
         self.assertIn("radicals", self.page.inner_text("#prog"))
         self.page.click('#mode button[data-v="find"]')
         self.assertIn("characters", self.page.inner_text("#prog"))
+
+    def test_game_answer_shows_one_reading(self):                  # was «木 mù (му̀) — дерево»
+        for phon, cyr in (("p", False), ("r", True)):              # r = only Palladius is ticked in the settings
+            self.page.add_init_script(f"localStorage.setItem('hanzi-phon', '{phon}');")
+            self.game("?lang=ru")
+            self.page.click("#card .opts button >> nth=0")
+            text = self.page.inner_text("#fb").split("—")[0].split()[-1]
+            self.assertEqual(bool(re.search("[а-я]", text)), cyr, text)
+            self.assertNotIn("(", text)
 
     def test_game_reset_asks_first(self):
         self.game("?lang=en")
