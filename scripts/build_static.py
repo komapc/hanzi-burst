@@ -50,6 +50,15 @@ ZH = lambda s: f'<span lang="zh">{s}</span>'
 def gloss(ru, en):
     """Перевод по-русски; если его нет, английский с lang="en"."""
     return E(ru) if ru else (f'<span lang="en">{E(en)}</span>' if en else "")
+# место под кнопки знака («Знаю», «Слушать», …): их ставит site/static.js
+def actions(ch): return f'<div class="act" data-ch="{ch}"></div>'
+def readings(c, title, lang):
+    """多音字: у знака несколько чтений, у каждого своё значение (как «Чтения» в карточке приложения)."""
+    def li(py, en, ru=""):
+        text = E(ru) if lang == "ru" and ru else EN(E(en)) if lang == "ru" else E(en)
+        return f"<li><b>{E(py)}</b> — {text}</li>"
+    rs = c.get("readings") or []
+    return f"<h2>{title}</h2><ul>{''.join(li(*r) for r in rs)}</ul>" if rs else ""
 def ld_script(items): return "".join(f'<script type="application/ld+json">{json.dumps(d, ensure_ascii=False)}</script>' for d in items)
 def breadcrumbs(*pairs):
     return {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
@@ -89,6 +98,12 @@ color:var(--fg);font:inherit;font-size:15px;transition:width .15s;cursor:pointer
 .cg small{display:block;max-width:100%;font-size:12px;line-height:1.3;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 details.lv{border-top:1px solid var(--line);padding:8px 0}details.lv summary{cursor:pointer;font-weight:600;font-size:17px}
 details.lv summary span{font-weight:400;color:var(--muted);font-size:15px}
+.act{display:flex;flex-wrap:wrap;gap:8px;min-height:38px;margin:12px 0}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:38px;box-sizing:border-box;padding:6px 13px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--fg);font:inherit;font-size:15px;text-decoration:none;cursor:pointer}
+.btn:hover{border-color:var(--accent);color:var(--accent)}.btn[hidden]{display:none}.btn:disabled{opacity:.6;cursor:default}
+.btn.on{background:#2a7f51;border-color:#2a7f51;color:#fff}@media(prefers-color-scheme:dark){.btn.on{background:var(--ok);border-color:var(--ok);color:var(--bg)}}
+.btn svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mn p{margin:6px 0}.mn .mv{padding:8px 12px;border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent)}
 .legend{font-size:14px}.legend .k{color:var(--ok)}.legend .a{color:var(--info);margin-left:10px}.legend .s{color:var(--warn);margin-left:10px}
 </style>"""
 
@@ -303,7 +318,10 @@ def main():
         lv = char_lv.get(ch)
         if lv:
             body.append(f'<p><a class="badge" href="/hsk/{lv}">HSK 3.0 · уровень {lvname(lv)}</a></p>')
-        if c.get("components"): body.append(f'<a class="cta" href="/?open={ch}&explode=1">Разобрать интерактивно →</a>')
+        body.append(actions(ch))
+        body.append(f'<a class="cta" href="/?open={ch}&explode=1">Разобрать интерактивно →</a>' if c.get("components")
+                    else f'<a class="cta" href="/?open={ch}">Открыть в приложении →</a>')
+        body.append(readings(c, "Чтения", "ru"))
         if ch in rad_of:
             body.append(f"<p>{ZH(ch)} — ключ (радикал) {rad_links(ch)}: на странице ключа порядок черт, варианты написания и иероглифы с ним.</p>")
         comps = c.get("components") or []
@@ -462,7 +480,10 @@ def main():
         lv = char_lv.get(ch)
         if lv:
             body.append(f'<p><a class="badge" href="/en/hsk/{lv}">HSK 3.0 · level {lvname(lv)}</a></p>')
-        if c.get("components"): body.append(f'<a class="cta" href="/en/?open={ch}&amp;explode=1">Break it down interactively →</a>')
+        body.append(actions(ch))
+        body.append(f'<a class="cta" href="/en/?open={ch}&amp;explode=1">Break it down interactively →</a>' if c.get("components")
+                    else f'<a class="cta" href="/en/?open={ch}">Open in the app →</a>')
+        body.append(readings(c, "Readings", "en"))
         if ch in rad_of:
             body.append(f"<p>{ZH(ch)} is a Kangxi radical, {rad_links(ch, '/en')}: its page shows the stroke order, variant forms and characters that use it.</p>")
         comps = c.get("components") or []

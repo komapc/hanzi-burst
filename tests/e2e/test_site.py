@@ -123,6 +123,33 @@ class Site(unittest.TestCase):
         self.page.wait_for_timeout(500)
         self.assertTrue({"木", "目"} <= set(self.tree()))
 
+    def test_open_param_hides_an_unrelated_phrase(self):           # «Мои иероглифы» → 呆: an unrelated sentence was on top
+        self.open("?open=" + quote("呆"))
+        self.assertEqual(self.tree()[0], "呆")
+        for q in ("#phrase", "#trans", "#gloss", "#picker", "#view"):
+            self.assertFalse(self.page.locator(q).is_visible(), q)
+        self.page.click('.lang button[data-lang="en"]')            # still only the character after a language switch
+        self.assertFalse(self.page.locator("#phrase").is_visible())
+        self.page.click("#cardClose")                              # closing the card is not a dead end
+        self.assertTrue(self.page.locator("#phrase .ch").first.is_visible())
+        self.assertTrue(self.page.locator("#picker").is_visible())
+
+    def test_open_param_keeps_a_phrase_with_that_character(self):
+        self.open("?open=" + quote("想"))                          # the first phrase is 我想学汉字
+        self.assertTrue(self.page.locator("#phrase .ch.sel").is_visible())
+
+    def test_open_param_with_an_unknown_character_shows_the_phrase(self):
+        self.open("?open=" + quote("㐀㐀"))
+        self.assertTrue(self.page.locator("#phrase .ch").first.is_visible())
+
+    def test_my_characters_tile_opens_the_character(self):
+        self.open(known=["口", "木"])
+        self.page.goto(self.base + "learned")
+        self.page.click("a.c[href*='" + quote("呆") + "']")
+        self.page.wait_for_selector("html.ready")
+        self.assertEqual(self.tree()[0], "呆")
+        self.assertFalse(self.page.locator("#phrase").is_visible())
+
     # ---- tile buttons (#90): glyph = explanation, + / − = parts, ★ = known ----
     def test_glyph_click_opens_once_and_never_closes(self):
         self.open("?open=" + quote("想") + "&lang=en")
@@ -359,6 +386,83 @@ class Site(unittest.TestCase):
         self.assertGreater(self.page.locator("#phrase .ch").count(), 0)
         self.assertEqual(self.page.locator("#phrase .word.ja").count() > 0, True)
         self.assertIn("kanji", self.page.inner_text("#h1").lower())
+
+    # ---- character pages /c/, /en/c/: the buttons of the app's card (site/static.js) ----
+    def char_page(self, ch, pre="", known=None):
+        if known is not None:                                        # once: an init script would undo the clicks on reload
+            self.page.goto(self.base + "about")
+            self.page.evaluate("k => localStorage.setItem('hanzi-known', JSON.stringify(k))", known)
+        self.page.goto(f"{self.base}{pre}c/{ord(ch):x}")
+        self.page.wait_for_selector(".act [data-a=known]")
+
+    def stored(self):
+        return self.page.evaluate("JSON.parse(localStorage.getItem('hanzi-known'))")
+
+    def test_char_page_known_button_saves_and_unsaves(self):
+        self.char_page("大", known=["木"])
+        b = self.page.locator("[data-a=known]")
+        self.assertEqual((b.inner_text(), b.get_attribute("aria-pressed")), ("Знаю", "false"))
+        self.page.evaluate("window.saves = 0; addEventListener('hanzi-known-saved', () => window.saves++)")   # the extension listens
+        b.click()
+        self.assertEqual(b.get_attribute("aria-pressed"), "true")
+        self.assertEqual(set(self.stored()), {"木", "大"})           # the rest of the list stays
+        self.page.reload(); self.page.wait_for_selector("[data-a=known].on")
+        self.page.evaluate("window.saves = 0; addEventListener('hanzi-known-saved', () => window.saves++)")
+        b.click()
+        self.assertEqual(self.stored(), ["木"])
+        self.assertEqual(self.page.evaluate("window.saves"), 1)
+
+    def test_char_page_known_button_keeps_marks_made_elsewhere(self):      # another tab or the extension wrote the list
+        self.char_page("大", known=["木"])
+        self.page.evaluate("localStorage.setItem('hanzi-known', JSON.stringify(['木', '人']))")
+        self.page.click("[data-a=known]")
+        self.assertEqual(set(self.stored()), {"木", "人", "大"})
+        self.page.evaluate("localStorage.setItem('hanzi-known', JSON.stringify(['木'])); dispatchEvent(new Event('hanzi-known'))")
+        self.assertEqual(self.page.get_attribute("[data-a=known]", "aria-pressed"), "false")
+
+    def test_char_page_dots_follow_the_button(self):                # 想 = 相 + 心
+        self.char_page("想", known=["相"])
+        self.page.wait_for_selector("a[data-c='相'].known")
+        self.page.evaluate("localStorage.setItem('hanzi-known', JSON.stringify(['相', '心'])); dispatchEvent(new Event('hanzi-known'))")
+        self.page.wait_for_selector("a[data-c='心'].known")
+        self.page.evaluate("localStorage.setItem('hanzi-known', '[]'); dispatchEvent(new Event('hanzi-known'))")
+        self.page.wait_for_function("!document.querySelector('a.known, a.allp, a.somep')")
+
+    def test_char_page_copy_and_links(self):
+        self.char_page("大", "en/")
+        self.assertEqual(self.page.inner_text("[data-a=known]"), "Know it")
+        self.page.click("[data-a=copy]")
+        self.page.wait_for_function("document.querySelector('[data-a=copy]').textContent === 'Copied'")
+        self.assertEqual(self.page.evaluate("navigator.clipboard.readText()"), "大")
+        self.assertTrue(self.page.get_attribute(".act a", "href").startswith("https://en.wiktionary.org/wiki/"))
+        self.assertEqual(self.page.get_attribute("a.cta", "href"), "/en/?open=大")     # no parts: still a way into the app
+
+    def test_char_page_mnemonic_only_on_click_and_as_text(self):
+        calls = []
+        def api(route):
+            rq = route.request
+            calls.append((rq.method, rq.url.split("/api/")[1].split("?")[0]))
+            cached = [{"variant": 1, "text": "<b>one</b>"}]
+            route.fulfill(json={"variants": cached if rq.method == "GET" else cached + [{"variant": 2, "text": "two"}, {"variant": 3, "text": "three"}]})
+        self.page.route("**/api/**", api)
+        self.char_page("大")
+        self.assertEqual(calls, [])                                  # thousands of pages, crawlers: no Worker call on load
+        self.page.click("[data-a=mnemo]")
+        self.page.wait_for_selector(".mn .mv")
+        self.assertEqual(self.page.inner_text(".mn .mv"), "<b>one</b>")                # LLM text is never markup
+        self.assertEqual(calls, [("GET", "mnemonics")])              # the cached one does not spend the daily limit
+        self.page.click("[data-a=mnemo]")
+        self.page.wait_for_function("document.querySelectorAll('.mn .mv').length === 3")
+        self.assertEqual(calls[1:], [("POST", "explain")])
+        self.assertTrue(self.page.locator("[data-a=mnemo]").is_hidden())               # three is the maximum
+
+    def test_char_page_mnemonic_limit_is_explained(self):
+        self.page.route("**/api/mnemonics**", lambda r: r.fulfill(json={"variants": []}))
+        self.page.route("**/api/explain", lambda r: r.fulfill(status=429, json={"error": "rate_limited", "variants": []}))
+        self.char_page("大", "en/")
+        self.page.click("[data-a=mnemo]")
+        self.page.wait_for_function("document.querySelector('.mn').textContent === 'Daily limit reached'")
+        self.assertTrue(self.page.locator("[data-a=mnemo]").is_enabled())
 
     # ---- radicals game ----
     def game(self, query):

@@ -39,6 +39,8 @@
   #howDlg h2 { margin:0 0 10px; font-size:1.15rem; }
   #howDlg p { line-height:1.5; }
   html:not(.ready) .foot, html:not(.ready) #intro, html:not(.ready) #introD, html:not(.ready) #hint { display:none; }   /* футер и вводный текст появляются после контента, иначе они «прыгают» (CLS) */
+  /* ?open=呆 («Мои иероглифы», игра, расширение): пришли за знаком — чужую фразу над ним не показываем. Вернут её × и раздел «Фразы» */
+  html.solo :is(#picker, #view, #phrase, #trans, #gloss, #hint, #skip) { display:none; }
   html:not(.ready) #picker { min-height:32px; }   /* место под выбор фразы: его рисует скрипт, а #view под ним сдвигался */
   .foot { margin-top:48px; padding-top:28px; border-top:1px solid var(--soft); color:var(--muted); font-size:.9rem; }
   .fgrid { display:grid; grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr)); gap:28px 32px; }
@@ -1072,6 +1074,7 @@ async function switchPhrase(i) {
   const ph = L[i];
   $('#own').hidden = true;
   rootCh = null; selected = null;
+  document.documentElement.classList.remove('solo');
   revealed.clear(); document.documentElement.classList.remove('trv');
   $('#card').classList.remove('open'); $('#hint').style.display = ''; document.documentElement.classList.remove('sheet');
   ['#phrase', '#gloss', '#tree'].forEach(q => ph.ja ? $(q).setAttribute('lang', 'ja') : $(q).removeAttribute('lang'));
@@ -1266,7 +1269,7 @@ function closeCard() {
   if (!$('#card').classList.contains('open')) return;
   rootCh = null; selected = null;
   $('#card').classList.remove('open'); $('#card').style.transform = ''; $('#hint').style.display = '';
-  document.documentElement.classList.remove('sheet');
+  document.documentElement.classList.remove('sheet', 'solo');
   // фокус — обратно на знак фразы, с которого открыли (иначе после Esc/× он терялся в body)
   const back = document.querySelector('.ch.sel'), lost = $('#card').contains(document.activeElement) || document.activeElement === document.body;
   document.querySelectorAll('.ch.sel').forEach(b => b.classList.remove('sel'));
@@ -1811,6 +1814,8 @@ document.querySelectorAll('.chk.jr input').forEach(i => i.onchange = () => {
   else if (q0.get('z') || q0.get('open') || q0.has('p')) mode = 'zh';
   else if (/^(ja|zh)$/.test(q0.get('mode') || '')) mode = q0.get('mode');
   syncMode();
+  // только знак, без фразы; класс ставим сразу, чтобы фраза не мелькнула, пока грузятся данные
+  if (HAN.test(q0.get('open') || '') && !['z', 'p', 't', 'q', 'day'].some(k => q0.has(k))) document.documentElement.classList.add('solo');
 }
 applyLang();
 fetch('/phrase.json').then(r => r.json())
@@ -1830,7 +1835,10 @@ fetch('/phrase.json').then(r => r.json())
     if (!L.length && mode === 'ja' && !q0.get('t')) await newPhrase();
     if (!L.length) { mode = 'zh'; syncMode(); buildList(); }   // японский пул не загрузился
     cur = Math.min(Math.max(q0.has('p') ? parseInt(q0.get('p'), 10) || 0 : saved, 0), L.length - 1);
-    await switchPhrase(cur); applyLang();
+    const solo = document.documentElement.classList.contains('solo');   // switchPhrase его снимает
+    await switchPhrase(cur);
+    if (solo && !phraseChars(L[cur]).includes(q0.get('open'))) document.documentElement.classList.add('solo');   // знак есть в текущей фразе — она к месту
+    applyLang();
     // ссылка вида ?open=想&explode=1&lang=en открывает иероглиф сразу
     const q = new URLSearchParams(location.search);
     if (!EN_PATH && /^(ru|en)$/.test(q.get('lang') || '')) { lang = q.get('lang'); applyLang(); }   // другие значения: T[lang] нет, applyLang упал бы
@@ -1849,6 +1857,7 @@ fetch('/phrase.json').then(r => r.json())
     }
     initBackend();
   }).finally(() => {
+    if (!$('#card').classList.contains('open')) document.documentElement.classList.remove('solo');   // знака нет в словаре
     document.documentElement.classList.add('ready');
     upgradeGlyphs();   // контуры подгружает наблюдатель; usage.json — loadUsage() при первом открытом знаке
   });
