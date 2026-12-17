@@ -165,7 +165,8 @@ class Site(unittest.TestCase):
         self.page.goto(self.base + "learned")
         self.page.click('.lv[data-lv="3"]')
         tile = "#todo a.c >> nth=150"
-        self.page.wait_for_selector(tile)
+        # the list is drawn twice: at once, then with the readings when they have loaded
+        self.page.wait_for_function("(p => p.length > 150 && p.every(x => x.textContent))([...document.querySelectorAll('#todo .p')])")
         self.page.locator(tile).scroll_into_view_if_needed()
         y = self.page.evaluate("scrollY")
         self.assertGreater(y, 300)
