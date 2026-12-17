@@ -7,6 +7,7 @@ CI runs them in deploy.yml after the build, before anything is deployed. Locally
 """
 import functools
 import http.server
+import json
 import os
 import threading
 import unittest
@@ -158,6 +159,18 @@ class Site(unittest.TestCase):
             return [g.closest('.node').dataset.ch, r.left + b + parseFloat(a.left) + parseFloat(a.width) > t.getBoundingClientRect().left];
         })""")
         self.assertEqual(hit, [["啤", False], ["卑", False]])
+
+    def test_hsk_characters_and_their_parts_have_a_russian_meaning(self):   # add what is missing to data/translations/ru.json
+        allc = {}
+        for f in (SITE / "data/chars").glob("*.json"):
+            allc.update(json.loads(f.read_text(encoding="utf-8")))
+        todo = list("".join(json.loads((SITE / "data/hsk.json").read_text(encoding="utf-8")).values()))
+        seen = set(todo)
+        while todo:
+            new = set((allc.get(todo.pop()) or {}).get("components") or []) - seen
+            seen |= new
+            todo += new
+        self.assertEqual([c for c in sorted(seen) if c in allc and allc[c].get("definition") and not allc[c].get("definition_ru")], [])
 
     # ---- tile buttons (#90): glyph = explanation, + / − = parts, ★ = known ----
     def test_glyph_click_opens_once_and_never_closes(self):
