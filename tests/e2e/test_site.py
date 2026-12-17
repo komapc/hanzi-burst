@@ -159,6 +159,41 @@ class Site(unittest.TestCase):
         })""")
         self.assertEqual(hit, [["啤", False], ["卑", False]])
 
+    # ---- the way back to the page a link came from ----
+    def test_back_link_returns_to_the_open_hsk_level(self):        # «Мои иероглифы» → HSK 1 → a character → back to the same list
+        self.open(known=["口"])
+        self.page.goto(self.base + "learned")
+        self.page.click('.lv[data-lv="3"]')
+        tile = "#todo a.c >> nth=150"
+        self.page.wait_for_selector(tile)
+        self.page.locator(tile).scroll_into_view_if_needed()
+        y = self.page.evaluate("scrollY")
+        self.assertGreater(y, 300)
+        self.page.click(tile)
+        self.page.wait_for_selector("html.ready")
+        self.assertEqual(self.page.inner_text("#back"), "← My characters")   # this browser is en-US
+        self.page.click("#back")
+        self.page.wait_for_selector(tile)
+        self.assertIn("/learned?hsk=3", self.page.url)
+        self.page.wait_for_function(f"Math.abs(scrollY - {y}) < 60")
+
+    def test_back_link_names_the_character_page(self):
+        self.page.add_init_script("localStorage.setItem('lipu-consent','no');localStorage.setItem('hanzi-tour','done')")
+        self.page.goto(self.base + "en/c/60f3")
+        self.page.click("a.cta")
+        self.page.wait_for_selector("html.ready")
+        self.assertEqual(self.page.inner_text("#back"), "← 想")
+        self.page.click("#back")
+        self.page.wait_for_url("**/en/c/60f3")
+
+    def test_no_back_link_without_a_page_to_return_to(self):
+        self.open("?open=" + quote("想"))                          # typed address, bookmark, search engine
+        self.assertFalse(self.page.locator("#back").is_visible())
+        self.page.goto(self.base + "learned")
+        self.page.click(".tn a >> nth=1")                          # the menu: just the home page
+        self.page.wait_for_selector("html.ready")
+        self.assertFalse(self.page.locator("#back").is_visible())
+
     # ---- tile buttons (#90): glyph = explanation, + / − = parts, ★ = known ----
     def test_glyph_click_opens_once_and_never_closes(self):
         self.open("?open=" + quote("想") + "&lang=en")
