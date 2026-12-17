@@ -276,6 +276,7 @@
   .btn { display:inline-flex; align-items:center; gap:6px; background:none; color:var(--fg); border:1px solid var(--soft); border-radius:999px;
          padding:6px 12px; font:inherit; font-size:.85rem; cursor:pointer; text-decoration:none; }
   .btn:hover { border-color:var(--accent); color:var(--accent); }
+  #back { margin:0 0 12px; } #back[hidden] { display:none; }
   .btn.on { background:var(--ok); border-color:var(--ok); color:var(--on,#fff); }
 
   /* дерево: линии соединяют родителя с каждым потомком */
@@ -393,6 +394,7 @@
     </span>
   </header>
   <nav class="snav" id="snav" aria-label="Разделы сайта"><a href="/" class="on" aria-current="page">Фразы</a><a href="/r/">Ключи</a><a href="/c/">Иероглифы</a><a href="/hsk/">HSK</a><a href="/radicals-game?lang=ru">Игра</a><a href="/learned">Мои иероглифы</a></nav><!-- заполнен заранее: пустой nav, заполненный скриптом, сдвигал всю страницу (CLS) -->
+  <a class="btn" id="back" href="/" hidden></a>
   <h1 id="h1">Разбор китайских иероглифов на ключи</h1>
   <noscript><style>.foot,#introD,#intro{display:block!important}</style></noscript>   <!-- без JS .ready не появится (правило html:not(.ready) выше) -->
   <noscript><p>Hanzi Burst: учи китайские иероглифы, разбирая их на радикалы. Нужен JavaScript. / Learn Chinese characters by breaking them into radicals. JavaScript required.</p></noscript>
@@ -1559,6 +1561,21 @@ async function initBackend() {
 /* ---------- язык ---------- */
 // Статический <head> остаётся русским; для английского интерфейса заголовок и описание подменяем.
 const DESC_EL = document.querySelector('meta[name="description"]');
+/* «← Мои иероглифы»: на знак или фразу пришли по ссылке с другой страницы сайта — туда можно вернуться */
+const FROM = (() => {
+  const q = new URLSearchParams(location.search);
+  if (!['open', 'z', 'q'].some(k => q.has(k))) return null;
+  try { const u = new URL(document.referrer); return u.origin === location.origin && !/^\/(en\/)?$/.test(u.pathname) ? u : null; } catch (e) { return null; }
+})();
+function backLabel() {
+  if (!FROM) return;
+  const p = FROM.pathname, ch = p.match(/^\/(?:en\/)?[ckr]\/([0-9a-f]{4,5})$/);   // страница одного знака: ← 好
+  const path = h => h.split('?')[0], i = UI.ru.nav.findIndex(([h], n) => n && [path(h), path(UI.en.nav[n][0])].some(x => p === x || x.endsWith('/') && p.startsWith(x)));
+  $('#back').textContent = '← ' + (ch ? String.fromCodePoint(parseInt(ch[1], 16)) : i > 0 ? ui('nav')[i][1] : lang === 'ru' ? 'Назад' : 'Back');
+  $('#back').href = FROM.href; $('#back').hidden = false;
+}
+// назад по истории, а не по ссылке: та страница вернётся на том же месте. Открыли в новой вкладке — истории нет, работает ссылка
+$('#back').onclick = e => { if (history.length > 1 && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); history.back(); } };
 const HEAD_T = {
   ru: [document.title, DESC_EL.content],
   en: ['Chinese Characters Broken Down into Radicals — Hanzi Burst', 'Free breakdown of Chinese characters into radicals and components: tap a character and it bursts into parts. Pinyin, meanings, mnemonics, simple phrases and HSK 1–9 lists.'] };
@@ -1567,6 +1584,7 @@ function renderChrome() {
   document.querySelectorAll('.md button').forEach(b => { b.textContent = ui(b.dataset.mode); });
   document.querySelectorAll('.scr [data-k], .chk [data-k]').forEach(x => { x.textContent = ui(x.dataset.k); });
   $('#snav').ariaLabel = lang === 'ru' ? 'Разделы сайта' : 'Site sections';   // «Разделы» — у навигации в футере
+  backLabel();
   $('#snav').innerHTML = ui('nav').map(([h, txt], i) => `<a href="${h}"${i ? '' : ' class="on" aria-current="page"'}>${txt}</a>`).join('');
 }
 // меню настроек закрывается кликом мимо него и по Esc

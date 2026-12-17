@@ -108,7 +108,7 @@ function leafSet(ch, acc, depth = 0) {
   return acc;
 }
 /* прогресс по HSK: data/hsk.json — знаки каждого уровня (частые первыми); клик по уровню — неотмеченные знаки */
-let HSK = null, openLv = 0;
+let HSK = null, openLv = new URLSearchParams(location.search).get('hsk') || 0;   // раскрытый уровень — в адресе: «назад» со знака вернёт к нему
 const lvName = n => n === '7' ? '7–9' : n;
 function renderHsk() {
   $hskH.textContent = t('hsk');
@@ -156,6 +156,8 @@ const $hskH = document.getElementById('hskH'), $hsk = document.getElementById('h
 $hsk.onclick = async e => {
   const b = e.target.closest('.lv'); if (!b) return;
   openLv = openLv === b.dataset.lv ? 0 : b.dataset.lv; renderHsk();
+  const u = new URL(location.href); if (openLv) u.searchParams.set('hsk', openLv); else u.searchParams.delete('hsk');
+  history.replaceState(history.state, '', u);
   if (openLv) { const lv = openLv; await load([...HSK[lv]].filter(c => !D.chars[c])); if (openLv === lv) renderHsk(); }
 };
 const $h1 = document.getElementById('h1'), $sum = document.getElementById('sum'), $out = document.getElementById('out');
@@ -169,12 +171,21 @@ const reloadKnown = async () => {
 };
 window.addEventListener('hanzi-known', reloadKnown);
 window.addEventListener('storage', e => { if (e.key === 'hanzi-known' && e.newValue !== null) reloadKnown(); });
+window.addEventListener('pageshow', e => { if (e.persisted) reloadKnown(); });   // вернулись «назад» из кэша, а знак уже отмечен
+// «назад» без кэша: списки рисуются после загрузки данных, и браузер не может сам вернуть прокрутку
+const SCROLL = 'hanzi-learned-y';
+window.addEventListener('pagehide', () => { try { sessionStorage.setItem(SCROLL, String(scrollY)); } catch (e) {} });
+const backY = () => {
+  const n = performance.getEntriesByType('navigation')[0];
+  if (n && n.type === 'back_forward') try { scrollTo(0, +sessionStorage.getItem(SCROLL) || 0); } catch (e) {}
+};
 (async () => {
   try {
     D.chars = (await fetch('phrase.json').then(r => r.json())).chars;
   } catch (e) { window.__err = String(e); }
   HSK = await fetch('data/hsk.json').then(r => r.json()).catch(() => null);
-  await load(known.filter(c => !D.chars[c]));
-  ready = true; render();
+  if (!HSK || !Object.hasOwn(HSK, openLv)) openLv = 0;   // hasOwn: ?hsk=constructor
+  await load([...known, ...(openLv ? HSK[openLv] : [])].filter(c => !D.chars[c]));
+  ready = true; render(); backY();
 })();
 </script></body></html>
