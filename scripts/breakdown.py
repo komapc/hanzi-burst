@@ -356,6 +356,22 @@ TRANSLATION_FIXES = {
     "death, destruction; to lose, to perish": "смерть, гибель; терять, погибать",
 }
 
+# подсказки к смысловой части в одно слово. Не в ru.json: такой ключ перевёл бы и значения слов (谱 «table», 令 «order»)
+HINT_RU = {
+    "action": "действие", "again": "снова", "age": "возраст", "animal": "животное", "ashes": "пепел", "axe": "топор",
+    "bell": "колокольчик", "bitter": "горький", "boat": "лодка", "bone": "кость", "calendar": "календарь", "cauldron": "котёл",
+    "citizens": "граждане", "clan": "род, клан", "collect": "собирать", "container": "сосуд", "corpse": "труп",
+    "country": "сельская местность", "courtroom": "зал суда", "cut": "резать", "demon": "демон", "depraved": "порочный",
+    "dragon": "дракон", "elephant": "слон", "feather": "перо", "gate": "ворота", "gold": "золото", "home": "дом", "horn": "рог",
+    "inadequate": "недостаточный", "incense": "благовоние", "jar": "кувшин", "lame": "хромой", "light": "свет",
+    "manage": "управлять", "measuring cup": "мерный ковш", "millet": "просо", "minister": "сановник", "nature": "природа",
+    "network": "сеть", "order": "приказ", "plume": "перо, плюмаж", "rice": "рис", "seal": "печать", "self": "сам",
+    "shell": "раковина", "skin": "кожа", "soldier": "воин", "solemn": "торжественный", "square": "квадрат",
+    "stop": "останавливаться", "table": "столик", "then": "затем", "tongue": "язык", "tool": "орудие", "towel": "полотенце",
+    "town": "город", "unit": "единица измерения", "valley": "долина", "weapon": "оружие", "wheel": "колесо", "wind": "ветер",
+    "work": "работа", "workshop": "мастерская",
+}
+
 
 def info(ch, mmh, maps=None, tr=None):
     tr = dict(tr or {})
@@ -374,8 +390,9 @@ def info(ch, mmh, maps=None, tr=None):
             definition_ru = fill_ru(definition_ru, tr)
     hint = (d.get("etymology") or {}).get("hint")
     etymology = dict(d["etymology"]) if d.get("etymology") else None
-    if etymology and hint and tr.get(hint):
-        etymology["hint_ru"] = tr[hint]
+    hint_ru = HINT_RU.get(hint) or tr.get(hint)
+    if etymology and hint_ru:
+        etymology["hint_ru"] = hint_ru
     # русский — только если переведены все значения (иначе смесь «chief; голова; elder»)
     readings = [[py, "; ".join(defs)] + (["; ".join(tr[x] for x in defs)] if all(x in tr for x in defs) else [])
                 for py, defs in READINGS.get(ch, [])]
