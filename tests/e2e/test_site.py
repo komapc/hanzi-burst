@@ -150,6 +150,15 @@ class Site(unittest.TestCase):
         self.assertEqual(self.tree()[0], "呆")
         self.assertFalse(self.page.locator("#phrase").is_visible())
 
+    def test_tile_dot_does_not_cover_the_label(self):               # 卑 «скромный»: the blue dot hid the first letter
+        self.open("?open=" + quote("啤") + "&explode=1", known=["口", "白", "十"])
+        hit = self.page.evaluate("""() => [...document.querySelectorAll('#tree .glyph.allp')].map(g => {
+            const a = getComputedStyle(g, '::after'), r = g.getBoundingClientRect(), b = parseFloat(getComputedStyle(g).borderLeftWidth);
+            const t = document.createRange(); t.selectNodeContents(g.querySelector('.m'));
+            return [g.closest('.node').dataset.ch, r.left + b + parseFloat(a.left) + parseFloat(a.width) > t.getBoundingClientRect().left];
+        })""")
+        self.assertEqual(hit, [["啤", False], ["卑", False]])
+
     # ---- tile buttons (#90): glyph = explanation, + / − = parts, ★ = known ----
     def test_glyph_click_opens_once_and_never_closes(self):
         self.open("?open=" + quote("想") + "&lang=en")
