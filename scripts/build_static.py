@@ -50,6 +50,29 @@ ZH = lambda s: f'<span lang="zh">{s}</span>'
 def gloss(ru, en):
     """Перевод по-русски; если его нет, английский с lang="en"."""
     return E(ru) if ru else (f'<span lang="en">{E(en)}</span>' if en else "")
+# кнопки знака, как в карточке приложения (index.html, select; значки — ICON оттуда же). Разметка готовая, чтобы страница
+# не прыгала, когда загрузится site/static.js: он их оживляет. Без JS кнопок нет
+ACT_ICONS = {
+    "known": '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+    "say": '<path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
+    "copy": '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>',
+    "mnemo": '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+    "wikt": '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'}
+ACT_T = {"ru": {"known": "Знаю", "say": "Слушать", "copy": "Копировать", "mnemo": "Запоминалка"},
+         "en": {"known": "Know it", "say": "Listen", "copy": "Copy", "mnemo": "Mnemonic"}}
+def actions(ch, lang="ru"):
+    svg = lambda k: f'<svg viewBox="0 0 24 24" aria-hidden="true">{ACT_ICONS[k]}</svg>'
+    bs = "".join(f'<button type="button" class="btn" data-a="{k}"{" aria-pressed=false" if k == "known" else ""}>{svg(k)}{x}</button>'
+                 for k, x in ACT_T[lang].items())
+    return (f'<div class="act" data-ch="{ch}">{bs}<a class="btn" href="https://{lang}.wiktionary.org/wiki/{quote(ch)}" target="_blank" '
+            f'rel="noopener">{svg("wikt")}Wiktionary</a></div><noscript><style>.act button{{display:none}}</style></noscript>')
+def readings(c, title, lang):
+    """多音字: у знака несколько чтений, у каждого своё значение (как «Чтения» в карточке приложения)."""
+    def li(py, en, ru=""):
+        text = E(ru) if lang == "ru" and ru else EN(E(en)) if lang == "ru" else E(en)
+        return f"<li><b>{E(py)}</b> — {text}</li>"
+    rs = c.get("readings") or []
+    return f"<h2>{title}</h2><ul>{''.join(li(*r) for r in rs)}</ul>" if rs else ""
 def ld_script(items): return "".join(f'<script type="application/ld+json">{json.dumps(d, ensure_ascii=False)}</script>' for d in items)
 def breadcrumbs(*pairs):
     return {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
@@ -89,6 +112,12 @@ color:var(--fg);font:inherit;font-size:15px;transition:width .15s;cursor:pointer
 .cg small{display:block;max-width:100%;font-size:12px;line-height:1.3;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 details.lv{border-top:1px solid var(--line);padding:8px 0}details.lv summary{cursor:pointer;font-weight:600;font-size:17px}
 details.lv summary span{font-weight:400;color:var(--muted);font-size:15px}
+.act{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:38px;box-sizing:border-box;padding:6px 13px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--fg);font:inherit;font-size:15px;text-decoration:none;cursor:pointer}
+.btn:hover{border-color:var(--accent);color:var(--accent)}.btn[hidden]{display:none}.btn:disabled{opacity:.6;cursor:default}
+.btn.on{background:#2a7f51;border-color:#2a7f51;color:#fff}@media(prefers-color-scheme:dark){.btn.on{background:var(--ok);border-color:var(--ok);color:var(--bg)}}
+.btn svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mn p{margin:6px 0}.mn .mv{padding:8px 12px;border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent)}
 .legend{font-size:14px}.legend .k{color:var(--ok)}.legend .a{color:var(--info);margin-left:10px}.legend .s{color:var(--warn);margin-left:10px}
 </style>"""
 
@@ -303,7 +332,10 @@ def main():
         lv = char_lv.get(ch)
         if lv:
             body.append(f'<p><a class="badge" href="/hsk/{lv}">HSK 3.0 · уровень {lvname(lv)}</a></p>')
-        if c.get("components"): body.append(f'<a class="cta" href="/?open={ch}&explode=1">Разобрать интерактивно →</a>')
+        body.append(actions(ch))
+        body.append(f'<a class="cta" href="/?open={ch}&explode=1">Разобрать интерактивно →</a>' if c.get("components")
+                    else f'<a class="cta" href="/?open={ch}">Открыть в приложении →</a>')
+        body.append(readings(c, "Чтения", "ru"))
         if ch in rad_of:
             body.append(f"<p>{ZH(ch)} — ключ (радикал) {rad_links(ch)}: на странице ключа порядок черт, варианты написания и иероглифы с ним.</p>")
         comps = c.get("components") or []
@@ -462,7 +494,10 @@ def main():
         lv = char_lv.get(ch)
         if lv:
             body.append(f'<p><a class="badge" href="/en/hsk/{lv}">HSK 3.0 · level {lvname(lv)}</a></p>')
-        if c.get("components"): body.append(f'<a class="cta" href="/en/?open={ch}&amp;explode=1">Break it down interactively →</a>')
+        body.append(actions(ch, "en"))
+        body.append(f'<a class="cta" href="/en/?open={ch}&amp;explode=1">Break it down interactively →</a>' if c.get("components")
+                    else f'<a class="cta" href="/en/?open={ch}">Open in the app →</a>')
+        body.append(readings(c, "Readings", "en"))
         if ch in rad_of:
             body.append(f"<p>{ZH(ch)} is a Kangxi radical, {rad_links(ch, '/en')}: its page shows the stroke order, variant forms and characters that use it.</p>")
         comps = c.get("components") or []
