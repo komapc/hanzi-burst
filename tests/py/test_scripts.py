@@ -105,6 +105,12 @@ class MainReading(unittest.TestCase):
         self.assertEqual(chars["地"]["pinyin"][0], "dì")
         self.assertEqual(chars["子"]["pinyin"][0], "zǐ")
 
+    def test_every_character_has_a_russian_meaning(self):           # 倝 showed «sunrise» in the Russian interface
+        import json
+        chars = json.loads((ROOT / "site/phrase.json").read_text(encoding="utf-8"))["chars"]
+        self.assertEqual([c for c, x in chars.items() if x.get("definition") and not x.get("definition_ru")], [])
+        self.assertEqual([c for c, x in chars.items() if any(len(r) < 3 for r in x.get("readings") or [])], [])
+
 
 if __name__ == "__main__":
     unittest.main()

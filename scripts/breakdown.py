@@ -345,6 +345,9 @@ DEFINITION_OVERRIDES = {
     "周": ("week; circumference, around; Zhou dynasty", "неделя; окружность, вокруг; династия Чжоу"),
     "春": ("spring (season); vitality; love", "весна; жизненная сила; любовь"),
     "适": ("suitable, fitting; comfortable", "подходящий, уместный; удобный"),
+    # в MMH просто «table» и «spring»: такой ключ в ru.json перевёл бы и слова (谱 «table», 弹簧 «spring»)
+    "丌": ("low table, stand", "столик, подставка"),
+    "氿": ("spring of water", "родник"),
 }
 
 
