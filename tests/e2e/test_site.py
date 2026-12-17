@@ -393,7 +393,7 @@ class Site(unittest.TestCase):
             self.page.goto(self.base + "about")
             self.page.evaluate("k => localStorage.setItem('hanzi-known', JSON.stringify(k))", known)
         self.page.goto(f"{self.base}{pre}c/{ord(ch):x}")
-        self.page.wait_for_selector(".act [data-a=known]")
+        self.page.wait_for_load_state()                              # the buttons are in the HTML, static.js (defer) makes them work
 
     def stored(self):
         return self.page.evaluate("JSON.parse(localStorage.getItem('hanzi-known'))")
@@ -427,6 +427,15 @@ class Site(unittest.TestCase):
         self.page.wait_for_selector("a[data-c='心'].known")
         self.page.evaluate("localStorage.setItem('hanzi-known', '[]'); dispatchEvent(new Event('hanzi-known'))")
         self.page.wait_for_function("!document.querySelector('a.known, a.allp, a.somep')")
+
+    def test_char_page_buttons_do_not_move_the_page(self):         # they are in the HTML: the late static.js must not push the text down
+        self.page.set_viewport_size({"width": 320, "height": 800})
+        self.page.route("**/static.js", lambda r: (self.page.wait_for_timeout(500), r.continue_()))
+        self.page.goto(self.base + "c/5927", wait_until="commit")
+        self.page.wait_for_selector(".cta")
+        y = self.page.evaluate("document.querySelector('.cta').getBoundingClientRect().top")
+        self.page.wait_for_selector(".mn", state="attached")       # static.js has run
+        self.assertEqual(self.page.evaluate("document.querySelector('.cta').getBoundingClientRect().top"), y)
 
     def test_char_page_copy_and_links(self):
         self.char_page("大", "en/")
