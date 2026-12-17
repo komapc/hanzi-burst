@@ -39,11 +39,12 @@ a{color:var(--accent)}h1{font-size:24px;margin:.4em 0 .2em}
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "7efcd1cc733b4eaf8c293f32b705fbf7"}'></script>
 </head><body><main>
 <nav class="tn" id="sitenav"><span class="seg" id="lang"><button data-v="ru">RU</button><button data-v="en">EN</button></span></nav><script src="/nav.js"></script>
-<h1 id="h1"></h1><p class="m" id="intro"></p>
-<div><span class="seg" id="mode"><button data-v="meaning"></button><button data-v="find"></button></span><span class="seg" id="set"><button data-v="top"></button><button data-v="all"></button></span></div>
+<!-- Русские подписи стоят прямо в HTML (для поисковиков и без JS); labels() ставит те же строки из T или английские. Правишь T.ru — правь и здесь: tests/py/test_radicals_game.py. -->
+<h1 id="h1">Учим ключи иероглифов</h1><p class="m" id="intro">Ключ (радикал) подсказывает смысл иероглифа. Сначала 60 частых ключей: на них держится большинство иероглифов HSK.</p>
+<div><span class="seg" id="mode"><button data-v="meaning">Ключ → значение</button><button data-v="find">Иероглиф → ключ</button></span><span class="seg" id="set"><button data-v="top">60 частых</button><button data-v="all">Все 214</button></span></div>
 <div id="prog"></div>
 <div class="card" id="card"></div>
-<p class="m" style="font-size:.85rem"><span id="hint"></span> <button class="reset" id="reset"></button></p>
+<p class="m" style="font-size:.85rem"><span id="hint">Прогресс хранится только в этом браузере. Выученные ключи попадают в «Мои иероглифы».</span> <button class="reset" id="reset">Сбросить прогресс</button></p>
 <div id="sitefoot" data-compact></div><script src="/footer.js" defer></script>
 </main>
 <script>
