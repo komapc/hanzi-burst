@@ -156,6 +156,11 @@ function next() {
   $('card').innerHTML = `<div class="ask">${ask}</div><div class="q" lang="zh">${shown}</div><div class="opts">${opts.join('')}</div><div class="fb" id="fb"></div>`;
   $('card').querySelectorAll('.opts button').forEach(b => b.onclick = () => answer(b));
 }
+// одно чтение, как в карточке приложения: пиньинь или, если он выбран в настройках вместо пиньиня (hanzi-phon), Палладий
+function reading(r) {
+  let ph = ''; try { ph = localStorage.getItem('hanzi-phon'); } catch (e) {}
+  return lang === 'ru' && ph === 'r' && r.pal ? r.pal : r.pinyin;
+}
 function answer(b) {
   const r = cur.r, right = +b.dataset.n === r.n;
   $('card').querySelectorAll('.opts button').forEach(x => { x.disabled = true; if (+x.dataset.n === r.n) x.classList.add('ok'); });
@@ -167,7 +172,7 @@ function answer(b) {
   const vs = r.variants.length ? ` (${r.variants.join('、')})` : '';
   const exl = mode === 'find' ? ` · ${t('ch')} <a lang="zh" href="${lang === 'en' ? '/en/' : '/'}?open=${encodeURIComponent(cur.ex)}">${cur.ex}</a>` : '';
   $('fb').innerHTML = `${right ? `<b style="color:var(--ok)">${t('ok')}</b>` : `<b style="color:var(--bad)">${t('bad')}</b>`} `
-    + `<span lang="zh">${r.char}${vs}</span> ${esc(r.pinyin)}${lang === 'ru' && r.pal ? ` (${esc(r.pal)})` : ''} — ${esc(r[lang])} · <a href="${pre()}/r/${hex(r.char)}">${t('page')}</a>${exl}`
+    + `<span lang="zh">${r.char}${vs}</span> ${esc(reading(r))} — ${esc(r[lang])} · <a href="${pre()}/r/${hex(r.char)}">${t('page')}</a>${exl}`
     + `<br><button class="next" id="nx">${t('next')}</button>`;
   $('nx').onclick = () => { progress(); next(); };
   $('nx').focus();
