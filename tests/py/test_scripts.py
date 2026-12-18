@@ -110,6 +110,7 @@ class MainReading(unittest.TestCase):
         chars = json.loads((ROOT / "site/phrase.json").read_text(encoding="utf-8"))["chars"]
         self.assertEqual([c for c, x in chars.items() if x.get("definition") and not x.get("definition_ru")], [])
         self.assertEqual([c for c, x in chars.items() if any(len(r) < 3 for r in x.get("readings") or [])], [])
+        self.assertEqual([c for c, x in chars.items() if (x.get("etymology") or {}).get("hint") and not x["etymology"].get("hint_ru")], [])
 
 
 if __name__ == "__main__":

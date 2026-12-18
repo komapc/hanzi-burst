@@ -588,6 +588,7 @@ class Site(unittest.TestCase):
             seen |= new
             todo += new
         self.assertEqual([c for c in sorted(seen) if c in allc and allc[c].get("definition") and not allc[c].get("definition_ru")], [])
+        self.assertEqual([c for c in sorted(seen) if ((allc.get(c) or {}).get("etymology") or {}).get("hint") and not allc[c]["etymology"].get("hint_ru")], [])
 
     # ---- first visit ----
     def test_tour_tip_sits_on_top_of_the_card(self):                # desktop grid used to drop it below #info
