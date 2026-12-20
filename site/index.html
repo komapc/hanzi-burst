@@ -654,7 +654,9 @@ const wordRead = w => w.ja ? esc(jaRead(w)) : PYH((w.pinyin || w.chars.map(py)).
 /* Иероглиф рисуется по контурам черт (Make Me a Hanzi), а не шрифтом: шрифты теряют черты. */
 /* традиционная запись: данные остаются упрощёнными, подменяется только начертание */
 let S2T = null, T2S = null, t2sP = null;
-const loadT2S = () => t2sP || (t2sP = fetch('/data/t2s.json').then(r => r.json()).catch(() => ({})).then(m => { T2S = m; }));
+// null — не загрузилась: следующий вызов попробует снова
+const loadT2S = () => t2sP || (t2sP = fetch('/data/t2s.json').then(r => r.ok ? r.json() : Promise.reject(r.status))
+  .then(m => (T2S = m), () => { t2sP = null; return null; }));
 const disp = ch => (!(L[cur] && L[cur].ja) && window.hanziScript && hanziScript.get() === 't' && S2T && S2T[ch]) || ch;
 const glyphPaths = (ch, raw) => (!raw && disp(ch) !== ch && G[disp(ch)]) || G[ch];
 // raw: the tree and the card draw the character itself. Only phrase-level text is shown in 繁: the tree already
@@ -1519,11 +1521,29 @@ function renderAuth() {
     google.accounts.id.renderButton($('#gbtn'), { theme: 'outline', size: 'medium', type: 'standard', text: 'signin' });
   }
 }
+/* до исправления «Знаю» в 繁 сохранял 學 и 馬, а не 学 и 马: переводим такие записи в упрощённые. В data/t2s.json
+   только знаки, которых нет в упрощённой записи, так что настоящий упрощённый знак (著) не тронется */
+async function foldTradKnown() {
+  const m = await loadT2S(); if (!m) return false;
+  const old = [...known].filter(c => Object.hasOwn(m, c));
+  if (old.length) {
+    const add = old.map(c => m[c]);
+    saveKnown(add, old); refresh();
+    if (user) await api('/api/known', { method: 'PUT', body: { add, remove: old } });
+  }
+  return true;
+}
+async function migrateKnown() {   // один раз на браузер: новых таких записей больше не появляется
+  try { if (localStorage.getItem('hanzi-known-t2s')) return; } catch (e) { return; }
+  if (known.size && !(await foldTradKnown())) return;   // таблица не загрузилась: попробуем при следующем визите
+  try { localStorage.setItem('hanzi-known-t2s', '1'); } catch (e) {}
+}
 async function syncKnown() {
   const r = await api('/api/known');
   if (!r.ok) return;
   const server = new Set(r.data);
   saveKnown(server);                                         // свежий localStorage ∪ сервер
+  await foldTradKnown();                                     // на сервере могли остаться 學 и 馬 с другого устройства
   const localOnly = [...known].filter(c => !server.has(c));
   if (localOnly.length) await api('/api/known', { method: 'PUT', body: { add: localOnly } });
   refresh(); renderPhrase();
@@ -1896,6 +1916,7 @@ fetch('/phrase.json').then(r => r.json())
       $('#own').hidden = false; $('#own').open = true; $('#ownText').value = q.get('t');   // виден: иначе «нет иероглифов» никто не увидит
       $('#ownGo').click();
     }
+    migrateKnown();
     initBackend();
   }).finally(() => {
     if (!$('#card').classList.contains('open')) document.documentElement.classList.remove('solo');   // знака нет в словаре

@@ -375,6 +375,24 @@ class Site(unittest.TestCase):
         self.page.wait_for_timeout(300)
         self.assertEqual(self.page.evaluate("JSON.parse(localStorage.getItem('hanzi-known'))"), ["著"])
 
+    def test_traditional_entries_saved_before_the_fix_become_simplified(self):   # «Знаю» in 繁 used to save 學 and 馬
+        self.open("?lang=en", known=["學", "馬", "著", "我"])
+        self.page.wait_for_function("localStorage.getItem('hanzi-known-t2s') === '1'", timeout=10000)
+        self.assertEqual(sorted(self.page.evaluate("JSON.parse(localStorage.getItem('hanzi-known'))")), sorted(["学", "马", "著", "我"]))
+        self.assertIn("known", self.page.get_attribute('#phrase .ch[data-ch="学"]', "class"))
+
+    def test_known_list_is_migrated_only_once(self):   # one fetch of t2s.json per browser, not on every visit
+        self.open("?lang=en")                                          # known=None: the reload keeps what is set below
+        self.page.wait_for_function("localStorage.getItem('hanzi-known-t2s') === '1'", timeout=10000)
+        fetched = []
+        self.page.on("request", lambda r: fetched.append(r.url) if "t2s.json" in r.url else None)
+        self.page.evaluate("localStorage.setItem('hanzi-known', JSON.stringify(['學']))")
+        self.page.reload()
+        self.page.wait_for_selector("html.ready", timeout=20000)
+        self.page.wait_for_timeout(500)
+        self.assertEqual(fetched, [])
+        self.assertEqual(self.page.evaluate("JSON.parse(localStorage.getItem('hanzi-known'))"), ["學"])
+
     # ---- links from other pages and the extension ----
     def test_own_phrase_from_url(self):                            # extension link ?t=
         self.open("?t=" + quote("最近的地铁站在哪里？") + "&mode=zh&lang=en")
