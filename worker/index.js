@@ -174,7 +174,7 @@ async function askGemini(env, prompt, { field = 'mnemonic', temperature = 0.9, m
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
     body: JSON.stringify({
       contents: [{ parts: [{ text: prompt }] }],
-      // thinkingBudget 0: иначе «размышления» 2.5-flash съедают maxOutputTokens и ответ приходит пустым
+      // thinkingBudget 0: иначе «размышления» модели съедают maxOutputTokens и ответ приходит пустым
       generationConfig: { responseMimeType: 'application/json', temperature, maxOutputTokens, thinkingConfig: { thinkingBudget: 0 } },
     }),
   });
