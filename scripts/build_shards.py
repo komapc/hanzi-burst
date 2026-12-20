@@ -7,6 +7,7 @@ site/data/s2t.json       — упрощённый -> традиционный (�
 site/data/trad.json        — традиционный -> упрощённый (однознаковые записи CEDICT)
 site/data/pyindex.json     — поиск по пиньиню: слог(+тон) -> знаки
 site/data/hsk.json         — знаки по уровням HSK 3.0: {"1": "爱八爸…", …, "7": …}
+site/data/hskq/<1–7>.json  — викторина /hsk-quiz: [[знак, пиньинь, Палладий, значение en, значение ru], …], частые первыми
 
 Запуск: python3 -I scripts/build_shards.py
 """
@@ -21,6 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import breakdown as bd
 import hsk
+import palladius
 
 OUT = bd.ROOT / "site/data"
 HAN = re.compile(r"[㐀-鿿]")
@@ -29,6 +31,25 @@ SKIP = re.compile(r"^(surname|variant of|old variant|archaic variant|abbr\. for|
 
 def shard(ch):
     return format(ord(ch) >> 8, "x")
+
+
+def gloss(s, n=3):
+    """Короткое значение для вариантов ответа: первый смысл (до «;»), не больше n синонимов через запятую."""
+    return ", ".join(x.strip() for x in (s or "").split(";")[0].split(",")[:n] if x.strip())
+
+
+def quiz_rows(cs, chars):
+    """Строки викторины HSK для знаков cs (в их порядке). Знаки без значения или со словарной пометкой
+    вместо значения («surname», «variant of») пропускаем: такой вариант ответа ничему не учит."""
+    out = []
+    for ch in cs:
+        c = chars.get(ch) or {}
+        en = gloss(c.get("definition"))
+        if not en or SKIP.match(c.get("definition") or ""):
+            continue
+        py = c.get("pinyin") or []
+        out.append([ch, ", ".join(py), ", ".join(palladius.convert(x) for x in py), en, gloss(c.get("definition_ru")) or en])
+    return out
 
 
 def dump(path, obj):
@@ -81,7 +102,12 @@ def main():
         for c in w:
             if HAN.match(c):
                 clv[c] = min(clv.get(c, 9), lv)
-    dump(OUT / "hsk.json", {str(lv): "".join(sorted((c for c, l in clv.items() if l == lv), key=lambda c: -freq[c])) for lv in range(1, 8)})
+    levels = {str(lv): "".join(sorted((c for c, l in clv.items() if l == lv), key=lambda c: -freq[c])) for lv in range(1, 8)}
+    dump(OUT / "hsk.json", levels)
+    # викторина /hsk-quiz: значение и чтение каждого знака уровня одним файлом (~20 КБ на уровень вместо ~3 МБ шардов chars)
+    allc = {ch: d for v in chars.values() for ch, d in v.items()}
+    for lv, cs in levels.items():
+        dump(OUT / "hskq" / f"{lv}.json", quiz_rows(cs, allc))
 
     # контуры мелкими шардами по 16 знаков (кодпоинт >> 4): страница грузит только то, что показывает (~7 КБ на шард)
     glyphs = {}

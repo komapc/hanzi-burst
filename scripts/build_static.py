@@ -227,7 +227,7 @@ def en_home():
     one(r'<summary id="introSum">.*?</summary>', '<summary id="introSum">ⓘ About this site</summary>')
     one(r'(?<=<section class="about" id="intro">).*?(?=</section>)', intro_en + "\n  ")
     li = lambda h, t: f'<li><a href="{h}">{t}</a></li>'
-    one(r'<ul id="fl1">.*?</ul>', '<ul id="fl1">' + li("/en/p/", "All phrases") + li("/posters#en", "Radicals posters (PDF)")
+    one(r'<ul id="fl1">.*?</ul>', '<ul id="fl1">' + li("/en/p/", "All phrases") + li("/hsk-quiz?lang=en", "HSK quiz") + li("/posters#en", "Radicals posters (PDF)")
         + li("/extension", "Chrome &amp; Firefox extension") + li("/japanese/", "Kana (Japanese syllabaries)") + "</ul>")
     one(r'<ul id="fl2">.*?</ul>', '<ul id="fl2">' + li("/about", "About") + li("/privacy", "Privacy") + li("https://github.com/komapc/hanzi-burst", "Source code") + "</ul>")
     # скрипт берёт русские строки из HTML; здесь в HTML английские, поэтому русские — константами
@@ -314,7 +314,7 @@ def main():
                     shared[x] += 1 / len(parents[cp])
         return sorted(shared, key=lambda x: (-shared[x], *rank(x)))[:TOP_SIMILAR]
     en_home()
-    urls = [f"{BASE}/", f"{BASE}/en/", f"{BASE}/about", f"{BASE}/privacy", f"{BASE}/extension", f"{BASE}/c/", f"{BASE}/p/", f"{BASE}/hsk/", f"{BASE}/japanese/"]
+    urls = [f"{BASE}/", f"{BASE}/en/", f"{BASE}/about", f"{BASE}/privacy", f"{BASE}/extension", f"{BASE}/c/", f"{BASE}/p/", f"{BASE}/hsk/", f"{BASE}/hsk-quiz", f"{BASE}/japanese/"]
     link = lambda ch: f'<a href="/c/{cid(ch)}" data-c="{ch}">{ch}</a>' if ch in chars else ch
 
     for ch, c in chars.items():
@@ -467,7 +467,8 @@ def main():
         body = (f"<h1>Иероглифы HSK {lvname(lv)}</h1>"
                 f"<p class='m'>{len(cs)} новых знаков уровня по стандарту HSK 3.0, от частых к редким. "
                 f"Нажмите на знак, чтобы разобрать его на части.</p>"
-                f"<p>{nav}</p><a class='cta' href='/learned'>Мой прогресс по HSK →</a><ul class='cg'>{''.join(rows)}</ul>")
+                f"<p>{nav}</p><a class='cta' href='/hsk-quiz?lv={lv}'>Викторина HSK {lvname(lv)} →</a> "
+                f"<a class='cta' href='/learned'>Мой прогресс по HSK →</a><ul class='cg'>{''.join(rows)}</ul>")
         ld = [breadcrumbs((BRAND, "/"), ("HSK", "/hsk/"), (f"HSK {lvname(lv)}", f"/hsk/{lv}"))]
         (SITE / "hsk" / f"{lv}.html").write_text(page(title, desc, f"/hsk/{lv}", body, ld, alt=(f"/hsk/{lv}", f"/en/hsk/{lv}")), encoding="utf-8")
         urls.append(f"{BASE}/hsk/{lv}")
@@ -475,7 +476,7 @@ def main():
                  f'<span lang="zh">{"".join(cs[:12])}…</span></li>' for lv, cs in hsk.items())
     (SITE / "hsk" / "index.html").write_text(page("Иероглифы HSK 1–9 по уровням | Hanzi Burst",
         "Списки иероглифов HSK 3.0 по уровням 1–9 с пиньинем и переводом на русский. Каждый знак можно разобрать на радикалы.", "/hsk/",
-        f"<h1>Иероглифы HSK по уровням</h1><ul>{li}</ul>",
+        f"<h1>Иероглифы HSK по уровням</h1><ul>{li}</ul><a class='cta' href='/hsk-quiz'>Викторина: проверьте себя по уровню →</a>",
         [breadcrumbs((BRAND, "/"), ("HSK", "/hsk/"))], alt=("/hsk/", "/en/hsk/")), encoding="utf-8")
 
     # Английские версии /en/c/, /en/p/ и /en/hsk/: те же данные, только английские значения, без подстановки русских.
@@ -597,7 +598,8 @@ def main():
         body = (f"<h1>HSK {lvname(lv)} characters</h1>"
                 f"<p class='m'>{len(cs)} new characters of this level in the HSK 3.0 standard, from common to rare. "
                 f"Click a character to break it down into parts.</p>"
-                f"<p>{nav_en}</p><a class='cta' href='/learned'>My HSK progress →</a><ul class='cg'>{''.join(rows)}</ul>")
+                f"<p>{nav_en}</p><a class='cta' href='/hsk-quiz?lv={lv}&amp;lang=en'>HSK {lvname(lv)} quiz →</a> "
+                f"<a class='cta' href='/learned'>My HSK progress →</a><ul class='cg'>{''.join(rows)}</ul>")
         (SITE / "en" / "hsk" / f"{lv}.html").write_text(page(f"HSK {lvname(lv)} characters ({len(cs)}): list with pinyin and meaning | Hanzi Burst",
             f"All {len(cs)} characters of HSK {lvname(lv)} (HSK 3.0) with pinyin and meaning, from common to rare, each with a breakdown into radicals.",
             f"/en/hsk/{lv}", body, [breadcrumbs((BRAND, "/"), ("HSK", "/en/hsk/"), (f"HSK {lvname(lv)}", f"/en/hsk/{lv}"))],
@@ -607,7 +609,7 @@ def main():
                  f'<span lang="zh">{"".join(cs[:12])}…</span></li>' for lv, cs in hsk.items())
     (SITE / "en" / "hsk" / "index.html").write_text(page("HSK 1–9 characters by level | Hanzi Burst",
         "HSK 3.0 character lists for levels 1–9 with pinyin and meaning. Every character can be broken down into radicals.", "/en/hsk/",
-        f"<h1>HSK characters by level</h1><ul>{li}</ul>", [breadcrumbs((BRAND, "/"), ("HSK", "/en/hsk/"))], lang="en", alt=("/hsk/", "/en/hsk/")), encoding="utf-8")
+        f"<h1>HSK characters by level</h1><ul>{li}</ul><a class='cta' href='/hsk-quiz?lang=en'>Quiz: test yourself on a level →</a>", [breadcrumbs((BRAND, "/"), ("HSK", "/en/hsk/"))], lang="en", alt=("/hsk/", "/en/hsk/")), encoding="utf-8")
     urls += [f"{BASE}/en/c/", f"{BASE}/en/p/", f"{BASE}/en/hsk/"] + k_urls + r_urls
     # lastmod не пишем: все страницы пересобираются при каждом деплое, настоящей даты изменения у них нет
     # у страниц плаката — превью в image sitemap (Google Картинки)

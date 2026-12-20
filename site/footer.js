@@ -7,11 +7,11 @@
   const html = document.documentElement;
   const RU = {
     tag: 'Учим китайские иероглифы через радикалы', explore: 'Разделы', project: 'Проект', more: 'Разделы, о проекте, источники',
-    home: 'Главная', all: 'Все иероглифы', phrases: 'Все фразы', hsk: 'Иероглифы по HSK', radicals: '214 ключей', rgame: 'Игра: учим ключи', poster: 'Плакаты ключей (PDF)', learned: 'Мои иероглифы', ext: 'Расширение для Chrome и Firefox',
+    home: 'Главная', all: 'Все иероглифы', phrases: 'Все фразы', hsk: 'Иероглифы по HSK', radicals: '214 ключей', rgame: 'Игра: учим ключи', quiz: 'Викторина HSK', poster: 'Плакаты ключей (PDF)', learned: 'Мои иероглифы', ext: 'Расширение для Chrome и Firefox',
     kana: 'Кана (японская азбука)', kanji: 'Кандзи по классам', about: 'О проекте', privacy: 'Конфиденциальность', analytics: 'Настройки аналитики', code: 'Исходный код', data: 'Источники данных'
   }, EN = {
     tag: 'Learn Chinese characters by radicals', explore: 'Explore', project: 'Project', more: 'Sections, about, data sources',
-    home: 'Home', all: 'All characters', phrases: 'All phrases', hsk: 'HSK characters', radicals: '214 radicals', rgame: 'Radicals game', poster: 'Radicals posters (PDF)', learned: 'My characters', ext: 'Chrome & Firefox extension',
+    home: 'Home', all: 'All characters', phrases: 'All phrases', hsk: 'HSK characters', radicals: '214 radicals', rgame: 'Radicals game', quiz: 'HSK quiz', poster: 'Radicals posters (PDF)', learned: 'My characters', ext: 'Chrome & Firefox extension',
     kana: 'Kana (Japanese syllabaries)', about: 'About', privacy: 'Privacy', analytics: 'Analytics settings', code: 'Source code', data: 'Data sources'
   };
   const li = (h, txt) => `<li><a href="${h}">${txt}</a></li>`;
@@ -45,7 +45,8 @@
     // разделы, что уже есть в шапке страницы (nav.tn), в футере не повторяем
     const inTop = new Set([...document.querySelectorAll('nav.tn a')].map(a => a.pathname));
     const links = [[pre + '/', T.home], [pre + '/c/', T.all], [pre + '/p/', T.phrases], [pre + '/hsk/', T.hsk], [pre + '/r/', T.radicals],
-      ['/posters' + (T === EN ? '#en' : ''), T.poster], ['/radicals-game' + (T === EN ? '?lang=en' : ''), T.rgame], ['/learned', T.learned],
+      ['/posters' + (T === EN ? '#en' : ''), T.poster], ['/radicals-game' + (T === EN ? '?lang=en' : ''), T.rgame],
+      ['/hsk-quiz' + (T === EN ? '?lang=en' : ''), T.quiz], ['/learned', T.learned],
       ['/extension', T.ext], ['/japanese/', T.kana]].concat(T === EN ? [] : [['/k/', T.kanji]]);
     foot.innerHTML = `<div class="sgrid">
 <div class="sbrand"><b>Hanzi Burst</b><p>${T.tag}</p><p><a href="https://lipu.dev/">lipu.dev</a></p></div>

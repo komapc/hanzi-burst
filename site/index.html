@@ -441,7 +441,7 @@
   <footer class="foot">
     <div class="fgrid">
       <div class="fbrand"><b>Hanzi Burst</b><p id="ftag"></p><p><a href="https://lipu.dev/">lipu.dev</a></p></div>
-      <nav aria-labelledby="fh1"><h2 id="fh1"></h2><ul id="fl1"><li><a href="/p/">Все фразы</a></li><li><a href="/posters">Плакаты ключей (PDF)</a></li><li><a href="/extension">Расширение для Chrome и Firefox</a></li><li><a href="/japanese/">Кана (японская азбука)</a></li><li><a href="/k/">Кандзи по классам</a></li></ul></nav>
+      <nav aria-labelledby="fh1"><h2 id="fh1"></h2><ul id="fl1"><li><a href="/p/">Все фразы</a></li><li><a href="/hsk-quiz">Викторина HSK</a></li><li><a href="/posters">Плакаты ключей (PDF)</a></li><li><a href="/extension">Расширение для Chrome и Firefox</a></li><li><a href="/japanese/">Кана (японская азбука)</a></li><li><a href="/k/">Кандзи по классам</a></li></ul></nav>
       <nav aria-labelledby="fh2"><h2 id="fh2"></h2><ul id="fl2"><li><a href="/about">О проекте</a></li><li><a href="/privacy">Конфиденциальность</a></li><li><a href="/privacy" data-lipu-consent-open>Настройки аналитики</a></li><li><a href="https://github.com/komapc/hanzi-burst">Исходный код</a></li></ul></nav>
     </div>
     <details class="fdata"><summary id="fdata"></summary><p><a href="https://github.com/skishore/makemeahanzi">Make Me a Hanzi</a> (LGPL, Arphic) · <a href="https://cc-cedict.org/">CC-CEDICT</a> (CC BY-SA) · <a href="https://tatoeba.org/">Tatoeba</a> (CC BY 2.0 FR) · <a href="https://en.wiktionary.org/">Wiktionary</a> via <a href="https://kaikki.org/">kaikki.org</a> (CC BY-SA) · <a href="https://commonvoice.mozilla.org/">Mozilla Common Voice</a> (CC0, machine translation) · Unicode / Unihan · <a href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project">JMdict</a> (EDRDG, CC BY-SA 4.0) via <a href="https://github.com/scriptin/jmdict-simplified">jmdict-simplified</a> · <a href="https://www.edrdg.org/wiki/index.php/KANJIDIC_Project">KANJIDIC2</a> (EDRDG, CC BY-SA 4.0) · <a href="https://kanjivg.tagaini.net/">KanjiVG</a> (Ulrich Apel, CC BY-SA 3.0)</p></details>
@@ -1787,7 +1787,7 @@ function renderFooter() {
   $('#fh1').textContent = t('fExplore'); $('#fh2').textContent = t('fProject');
   const pre = lang === 'en' ? '/en' : '';
   // иероглифы, HSK, ключи, игра и «Мои иероглифы» — в разделах под шапкой (#snav), здесь не повторяем
-  $('#fl1').innerHTML = li(pre + '/p/', t('fPhrases')) + li('/posters' + (lang === 'en' ? '#en' : ''), lang === 'en' ? 'Radicals posters (PDF)' : 'Плакаты ключей (PDF)') + li('/extension', t('fExt')) + li('/japanese/', t('fKana')) + (lang === 'en' ? '' : li('/k/', t('fKanji'))) + `<li><a href="#" id="howLink">${t('fHow')}</a></li>`;
+  $('#fl1').innerHTML = li(pre + '/p/', t('fPhrases')) + li('/hsk-quiz' + (lang === 'en' ? '?lang=en' : ''), lang === 'en' ? 'HSK quiz' : 'Викторина HSK') + li('/posters' + (lang === 'en' ? '#en' : ''), lang === 'en' ? 'Radicals posters (PDF)' : 'Плакаты ключей (PDF)') + li('/extension', t('fExt')) + li('/japanese/', t('fKana')) + (lang === 'en' ? '' : li('/k/', t('fKanji'))) + `<li><a href="#" id="howLink">${t('fHow')}</a></li>`;
   $('#fl2').innerHTML = li('/about', t('fAbout')) + li('/privacy', t('fPrivacy')) + `<li><a href="/privacy" data-lipu-consent-open>${t('fAnalytics')}</a></li>` + li('https://github.com/komapc/hanzi-burst', t('fCode'));
   $('#howLink').onclick = e => { e.preventDefault(); const d = $('#howDlg'); d.showModal ? d.showModal() : d.setAttribute('open', ''); track('how_open'); };
   $('#fdata').textContent = t('fData');
