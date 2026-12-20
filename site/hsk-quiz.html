@@ -185,7 +185,12 @@ function results() {
 }
 // уровень и набор запоминаются и попадают в адрес (иначе ?lv= из ссылки перебивал бы выбор после перезагрузки)
 function choose(id, v) {
-  if (id === 'lang') { lang = v; try { localStorage.setItem('hanzi-lang', v); } catch (e) {} }
+  if (id === 'lang') {
+    lang = v; try { localStorage.setItem('hanzi-lang', v); } catch (e) {}
+    // ?lang= в адресе главнее сохранённого выбора: без этого перезагрузка возвращала прежний язык
+    const u = new URL(location.href);
+    if (u.searchParams.has('lang')) { u.searchParams.set('lang', v); history.replaceState(history.state, '', u); }
+  }
   if (id === 'lv') lv = v;
   if (id === 'set') set = v;
   if (id !== 'lang') {
@@ -198,6 +203,8 @@ document.querySelectorAll('.seg').forEach(g => g.addEventListener('click', e => 
   const v = e.target.closest('button')?.dataset.v; if (v) choose(g.id, v);
 }));
 document.addEventListener('keydown', e => {
+  // цифры и Enter в поле поиска шапки — это текст, а не ответ
+  if (e.target.closest('input, textarea, select, [contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
   const bs = [...$('card').querySelectorAll('.opts button')];
   if (/^[1-4]$/.test(e.key) && bs[e.key - 1] && !bs[0].disabled) bs[e.key - 1].click();
   else if ((e.key === 'Enter' || e.key === ' ') && $('nx') && document.activeElement !== $('nx') && !e.target.closest('input, a, .seg')) { e.preventDefault(); $('nx').click(); }

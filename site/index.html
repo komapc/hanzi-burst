@@ -653,7 +653,8 @@ const wordRead = w => w.ja ? esc(jaRead(w)) : PYH((w.pinyin || w.chars.map(py)).
 
 /* Иероглиф рисуется по контурам черт (Make Me a Hanzi), а не шрифтом: шрифты теряют черты. */
 /* традиционная запись: данные остаются упрощёнными, подменяется только начертание */
-let S2T = null;
+let S2T = null, T2S = null, t2sP = null;
+const loadT2S = () => t2sP || (t2sP = fetch('/data/t2s.json').then(r => r.json()).catch(() => ({})).then(m => { T2S = m; }));
 const disp = ch => (!(L[cur] && L[cur].ja) && window.hanziScript && hanziScript.get() === 't' && S2T && S2T[ch]) || ch;
 const glyphPaths = (ch, raw) => (!raw && disp(ch) !== ch && G[disp(ch)]) || G[ch];
 // raw: the tree and the card draw the character itself. Only phrase-level text is shown in 繁: the tree already
@@ -661,8 +662,13 @@ const glyphPaths = (ch, raw) => (!raw && disp(ch) !== ch && G[disp(ch)]) || G[ch
 /* Контуры черт: data/g/<кодпоинт >> 4>.json, по 16 знаков. Знак без контуров рисуется текстом (span.serif[data-c]);
    наблюдатель за DOM подгружает шарды для таких знаков и заменяет их на SVG. */
 const gKey = ch => (ch.codePointAt(0) >> 4).toString(16);
-const loadGlyphs = chars => Promise.all([...new Set([...chars].filter(c => c && !G[c] && HAN.test(c)).map(gKey))]
-  .map(async k => Object.assign(G, await loadShard('g', k))));
+// gTried: знаки, контуры которых уже запрашивали (нет в шарде или сеть упала — hz() больше их не ждёт)
+const gTried = new Set();
+const loadGlyphs = chars => {
+  const cs = [...chars].filter(c => c && !G[c] && HAN.test(c));
+  return Promise.all([...new Set(cs.map(gKey))].map(async k => Object.assign(G, await loadShard('g', k))))
+    .then(() => cs.forEach(c => gTried.add(c)));
+};
 async function upgradeGlyphs(root = document) {
   const spans = [...root.querySelectorAll('span.serif[data-c]')];
   if (!spans.length) return;
@@ -676,8 +682,9 @@ async function upgradeGlyphs(root = document) {
 function hz(ch, cls = '', raw = false) {
   const k = isJa() && K[ch];
   if (k && k.p) return `<svg class="hz kvg ${cls}" data-c="${ch}" viewBox="0 0 109 109" role="img" aria-label="${ch}"><g>${k.p.map(d => `<path d="${d}"/>`).join('')}</g></svg>`;
-  const s = glyphPaths(ch, raw);
-  if (!s) return `<span class="serif" data-c="${ch}" data-cls="${cls}"${raw ? ' data-raw="1"' : ''}>${raw ? ch : disp(ch)}</span>`;   // контуры подгружаются позже из шардов data/g: см. upgradeGlyphs
+  const s = glyphPaths(ch, raw), tc = raw ? ch : disp(ch);
+  // в 繁 без загруженного 繁-контура — текстом, пока upgradeGlyphs его не подгрузит (а не упрощённым контуром)
+  if (!s || (tc !== ch && !G[tc] && !gTried.has(tc))) return `<span class="serif" data-c="${ch}" data-cls="${cls}"${raw ? ' data-raw="1"' : ''}>${raw ? ch : disp(ch)}</span>`;   // контуры подгружаются позже из шардов data/g: см. upgradeGlyphs
   return `<svg class="hz ${cls}" data-c="${ch}"${raw ? ' data-raw="1"' : ''} viewBox="0 0 1024 1024" role="img" aria-label="${ch}"><g transform="scale(1,-1) translate(0,-900)">${s.map(d => `<path d="${d}"/>`).join('')}</g></svg>`;
 }
 // по очереди, а не «занято — выходим»: второй вызов раньше возвращался сразу, и openRoot после него видел старую запись
@@ -687,8 +694,12 @@ async function syncScriptNow() {
   try {
     if (hanziScript.get() === 't') {
       S2T = S2T || await hanziScript.map();
-      const chars = new Set(Object.keys((D && D.chars) || {}));
+      await loadT2S();
+      // только знаки на экране: раньше грузились 繁-контуры всех знаков D.chars, ≈700 файлов при первом входе в 繁;
+      // знаки, нарисованные позже, hz() выводит текстом, и upgradeGlyphs подгружает их контуры
+      const chars = new Set();
       ((D && D.phrase) || []).forEach(w => (w.chars || []).forEach(c => chars.add(c)));
+      document.querySelectorAll('svg.hz[data-c]:not(.kvg):not([data-raw])').forEach(v => chars.add(v.dataset.c));
       const need = [...chars].map(disp).filter(c => c && !G[c] && HAN.test(c));
       await loadGlyphs(need);
     }
@@ -970,7 +981,7 @@ async function newPhrase() {
   if (!best) { $('#trans').textContent = t('noMore'); return; }
   const seen = getSeen(); seen.push(best.zh); saveSeen(seen);
   track('new_phrase', { source: best.source || '', mode });
-  buildList(); await switchPhrase(L.length - 1);
+  buildList(); await switchPhrase(L.findIndex(p => p.zh === best.zh));   // не L.length - 1: последней стоит своя фраза
 }
 function syncMode() {
   document.documentElement.classList.toggle('jm', mode === 'ja');
@@ -1200,14 +1211,18 @@ function makeNode(ch, ancestors, animate) {
   if (animate) requestAnimationFrame(() => requestAnimationFrame(() => node.classList.remove('enter')));
   return node;
 }
+// в 繁 дерево и карточка разбирают 學 (а в нём 馬, 門…), а в «знаю» пишется упрощённый 学: им отмечены фраза,
+// «Мои иероглифы» и HSK. T2S (data/t2s.json) — только знаки, которых нет в упрощённой записи: 著 в 著名 остаётся 著
+const knownKey = ch => (rootCh && ch !== rootCh && tradOf(rootCh) === ch ? rootCh : tradOn() && T2S && T2S[ch]) || ch;
 function setKbtn(b, ch) {
-  const on = known.has(ch);
+  const on = known.has(knownKey(ch));
   b.classList.toggle('on', on);
   b.setAttribute('aria-pressed', on);
   b.title = b.ariaLabel = on ? t('known') : t('add');
   b.innerHTML = ICON.star;
 }
 function toggleKnown(ch) {
+  ch = knownKey(ch);
   if (tour === 2) setTimeout(tourDone);
   const add = !known.has(ch);
   add ? saveKnown([ch]) : saveKnown([], [ch]);
@@ -1292,13 +1307,14 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.
   card.addEventListener('touchend', () => { if (y0 === null) return; y0 = null; card.style.transition = ''; if (dy > 80) closeCard(); else card.style.transform = ''; });
 }
 /* 繁: фраза хранится упрощёнными знаками, а разбор должен быть по традиционной форме (漢 = 氵 + 堇, а не 汉 = 氵 + 又) */
-const tradOf = ch => (mode !== 'ja' && !(L[cur] && L[cur].ja) && window.hanziScript && hanziScript.get() === 't' && S2T && S2T[ch] && S2T[ch] !== ch) ? S2T[ch] : null;
+const tradOn = () => mode !== 'ja' && !(L[cur] && L[cur].ja) && window.hanziScript && hanziScript.get() === 't';
+const tradOf = ch => (tradOn() && S2T && S2T[ch] && S2T[ch] !== ch) ? S2T[ch] : null;
 function openRoot(ch, step = 0) {
   if (JA.KANA.test(ch) && !D.chars[ch]) return openKana(ch);
   // сначала то, без чего дерево выйдет не тем: карта 繁 (её могли ещё не загрузить: ?q=, поиск в шапке)
   // и данные самого знака и его 繁-формы (ссылки 左 в тексте, «Где ещё»); возвращает промис, если пришлось ждать
-  if (step < 1 && !S2T && mode !== 'ja' && !isJa() && window.hanziScript && hanziScript.get() === 't')
-    return hanziScript.map().then(m => { S2T = S2T || m; }).then(() => openRoot(ch, 1));
+  if (step < 1 && (!S2T || !T2S) && mode !== 'ja' && !isJa() && window.hanziScript && hanziScript.get() === 't')
+    return Promise.all([hanziScript.map(), loadT2S()]).then(([m]) => { S2T = S2T || m; }).then(() => openRoot(ch, 1));
   const tc = tradOf(ch);
   const miss = [ch, tc].filter(c => c && HAN.test(c) && !(isJa() ? K[c] : D.chars[c]));
   if (step < 2 && miss.length) { const go = () => openRoot(ch, 2); return (isJa() ? loadKanji(miss) : loadChars(miss)).then(go, go); }
@@ -1393,7 +1409,7 @@ function select(ch, glyphEl) {
   const c = D.chars[ch] || {};
   const e = c.etymology || {};
   const typeName = t('types')[e.type] || '';
-  const isKnown = known.has(ch);
+  const isKnown = known.has(knownKey(ch));
   // characters mentioned in the text ("compare 左", "variant of 爲") open their own card (Kobi 2026-11-13)
   const xr = s => String(s || '').split(/(<[^>]*>)/).map(p => p[0] === '<' ? p : p.replace(/[\u3400-\u9fff\uf900-\ufaff]/g, x => x === ch ? x : `<a class="xr serif" href="?open=${x}" data-ch="${x}">${x}</a>`)).join('');
   const def = xr(esc(pick(c, 'definition'))), hint = xr(esc(pick(e, 'hint')));   // сначала экранируем, потом ссылки xr
@@ -1412,7 +1428,7 @@ function select(ch, glyphEl) {
   if (!def && !hint) h += `<p class="hint">${t('nodesc')}</p>`;
   const rootParts = rootCh && rootCh !== ch ? seenInPhrase(ch, rootCh) : [];
   if (rootParts.length) h += `<div class="seen">${t('seen')} ${rootParts.map(x => `<b class="serif">${x}</b>`).join(', ')}.</div>`;
-  const u = D.usage[ch];
+  const u = D.usage[ch] || D.usage[knownKey(ch)];   // usage.json по упрощённым знакам: в 繁 карточка 馬 берёт запись 马
   // слова текущей фразы, где знак есть сам или входит в один из её иероглифов (丙 → 生病 через 病)
   const inPh = (D.phrase || []).filter(w => w.chars && w.chars.length > 1 && w.chars.some(c => c === ch || allParts(c).has(ch)));
   const phGloss = w => {
@@ -1458,14 +1474,14 @@ function select(ch, glyphEl) {
   });
 }
 function partState(ch) {   // known | allp (все листовые части известны) | somep | ''
-  if (known.has(ch)) return 'known';
+  if (known.has(knownKey(ch))) return 'known';
   let total = 0, got = 0;
   const walk = (c, covered, depth) => {
     const comps = compsOf(c);
-    if (!comps.length || depth > 6) { total++; if (covered || known.has(c)) got++; return; }
-    comps.forEach(x => walk(x, covered || known.has(x), depth + 1));
+    if (!comps.length || depth > 6) { total++; if (covered || known.has(knownKey(c))) got++; return; }
+    comps.forEach(x => walk(x, covered || known.has(knownKey(x)), depth + 1));
   };
-  compsOf(ch).forEach(x => walk(x, known.has(x), 1));
+  compsOf(ch).forEach(x => walk(x, known.has(knownKey(x)), 1));
   return !total || !got ? '' : got === total ? 'allp' : 'somep';
 }
 function mark(el, ch) {
@@ -1763,7 +1779,7 @@ async function randomPhrase() {
   const best = c[Math.floor(Math.random() * c.length)];
   const seen = getSeen(); seen.push(best.zh); saveSeen(seen);
   track('random_phrase', { len: cjkLen(best.zh), mode });
-  buildList(); await switchPhrase(L.length - 1);
+  buildList(); await switchPhrase(L.findIndex(p => p.zh === best.zh));
 }
 // вводный текст: в HTML по-русски (для поисковиков, lang="ru"), английский подставляется при lang=en
 const INTRO_RU = $('#intro').innerHTML;
