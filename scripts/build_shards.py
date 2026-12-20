@@ -5,6 +5,7 @@ site/data/g/<hhh>.json    — контуры черт, по 16 знаков (к�
 site/data/words/<hh>.json  — слова CC-CEDICT по первому иероглифу: {слово: [pinyin, en, ru]}
 site/data/s2t.json       — упрощённый -> традиционный (самый частый вариант)
 site/data/trad.json        — традиционный -> упрощённый (однознаковые записи CEDICT)
+site/data/t2s.json         — то же, только знаки, которых нет в упрощённой записи: «знаю» в 繁
 site/data/pyindex.json     — поиск по пиньиню: слог(+тон) -> знаки
 site/data/hsk.json         — знаки по уровням HSK 3.0: {"1": "爱八爸…", …, "7": …}
 site/data/hskq/<1–7>.json  — викторина /hsk-quiz: [[знак, пиньинь, Палладий, значение en, значение ru], …], частые первыми
@@ -132,11 +133,14 @@ def main():
     for k, v in ws.items():
         dump(OUT / "words" / f"{k}.json", v)
 
-    trad = {}
+    trad, simplified = {}, set()
     pat = re.compile(r"^(\S+) (\S+) \[")
     for line in bd.CEDICT.read_text(encoding="utf-8").splitlines():
         m = pat.match(line)
-        if m and len(m.group(1)) == 1 and m.group(1) != m.group(2):
+        if not m:
+            continue
+        simplified.update(m.group(2))
+        if len(m.group(1)) == 1 and m.group(1) != m.group(2):
             trad.setdefault(m.group(1), m.group(2))
     dump(OUT / "trad.json", trad)
 
@@ -150,6 +154,12 @@ def main():
     s2t = {sm: c.most_common(1)[0][0] for sm, c in cnt.items() if c.most_common(1)[0][0] != sm}
     s2t["里"] = "裡"   # 里 как «внутри» (иначе побеждает 里 = ли, мера длины)
     dump(OUT / "s2t.json", s2t)
+    # «знаю» в 繁: только знаки, которых нет в упрощённой записи (馬 → 马); 著, 乾, 於 — сами упрощённые знаки (著名).
+    # Сначала обратная карта s2t (參 → 参), иначе первая статья CEDICT (參 → 叁, «три» на чеках)
+    back = {}
+    for sm, tc in s2t.items():
+        back.setdefault(tc, sm)
+    dump(OUT / "t2s.json", {t: back.get(t, sm) for t, sm in trad.items() if t not in simplified})
     n = sum(1 for _ in OUT.rglob("*.json"))
     size = sum(p.stat().st_size for p in OUT.rglob("*.json"))
     print(f"shards={n} bytes={size} trad={len(trad)}")

@@ -320,6 +320,79 @@ class Site(unittest.TestCase):
             self.assertIn("尔", self.page.inner_text("#info"))     # "Pronoun 尔 for a person 亻"
         self.assertEqual(paths["s"], paths["t"])
 
+    def test_traditional_loads_only_the_outlines_on_screen(self):   # fetched the 繁 outlines of all ~1500 characters: ~700 files
+        shards = []
+        self.page.on("request", lambda r: shards.append(r.url) if "/data/g/" in r.url else None)
+        self.open("?lang=en", script="t")
+        self.page.wait_for_timeout(1500)
+        self.assertLess(len(shards), 40)
+        self.page.click('#phrase .ch[data-ch="学"]')
+        self.assertEqual(self.tree()[0], "學")
+        # 学 of the phrase is drawn with the outline of 學, the root of its tree
+        self.assertEqual(self.page.inner_html('#phrase .ch[data-ch="学"] svg'), self.page.inner_html("#tree > .node > .gw > .glyph svg"))
+
+    def test_traditional_card_lists_where_else_the_character_is_used(self):   # usage.json has 马, the 繁 card looked up 馬
+        chips = {}
+        for script in ("s", "t"):
+            self.open("?open=" + quote("马") + "&lang=en", script=script)
+            self.assertEqual(self.tree()[0], "馬" if script == "t" else "马")
+            self.page.wait_for_selector("#info .chip", state="attached", timeout=10000)
+            chips[script] = self.page.eval_on_selector_all("#info .chip", "cs => cs.map(c => [c.dataset.ch, c.innerHTML])")
+        self.assertEqual([c for c, _ in chips["s"]], [c for c, _ in chips["t"]])
+        self.assertTrue(all(a != b for (_, a), (_, b) in zip(chips["s"], chips["t"])))   # 妈 → 媽: drawn traditional
+
+    def test_traditional_known_button_saves_the_simplified_character(self):   # saved 學: the phrase, /learned and HSK never saw it
+        self.open("?lang=en", script="t", known=[])
+        self.page.click('#phrase .ch[data-ch="学"]')
+        self.assertEqual(self.tree()[0], "學")
+        self.page.click("#knownBtn")
+        self.page.wait_for_timeout(300)
+        self.assertEqual(self.page.evaluate("JSON.parse(localStorage.getItem('hanzi-known'))"), ["学"])
+        self.assertIn("known", self.page.get_attribute('#phrase .ch[data-ch="学"]', "class"))
+        self.assertIn("on", self.page.get_attribute("#tree > .node > .gw > .kbtn", "class"))
+        self.assertIn("on", self.page.get_attribute("#knownBtn", "class"))
+
+    def test_traditional_parts_are_known_by_their_simplified_form(self):   # 馬 in 媽: the same bug one level down
+        self.open("?open=" + quote("妈") + "&lang=en", script="t", known=[])
+        self.assertEqual(self.tree(), ["媽", "女", "馬"])
+        self.page.click('#tree .node[data-ch="馬"] > .gw > .kbtn')
+        self.page.wait_for_timeout(300)
+        self.assertEqual(self.page.evaluate("JSON.parse(localStorage.getItem('hanzi-known'))"), ["马"])
+        self.page.close()
+        self.page = self.ctx.new_page()
+        self.page.on("pageerror", lambda e: self.errors.append(str(e)))
+        self.open("?open=" + quote("妈") + "&lang=en", script="t", known=["马"])
+        self.assertEqual(self.tree(), ["媽", "女", "馬"])
+        self.assertIn("known", self.page.get_attribute('#tree .node[data-ch="馬"] > .gw > .glyph', "class"))
+        self.assertIn("somep", self.page.get_attribute("#tree > .node > .gw > .glyph", "class"))
+        self.page.click('#tree .node[data-ch="馬"] > .gw > .glyph')
+        self.page.wait_for_selector("#info .chip", state="attached", timeout=10000)   # «Где ещё» of 马
+
+    def test_traditional_mode_keeps_characters_that_are_also_simplified(self):   # 著 of 著名 is not saved as 着
+        self.open("?open=" + quote("著") + "&lang=en", script="t", known=[])
+        self.assertEqual(self.tree()[0], "著")
+        self.page.click("#knownBtn")
+        self.page.wait_for_timeout(300)
+        self.assertEqual(self.page.evaluate("JSON.parse(localStorage.getItem('hanzi-known'))"), ["著"])
+
+    def test_traditional_entries_saved_before_the_fix_become_simplified(self):   # «Знаю» in 繁 used to save 學 and 馬
+        self.open("?lang=en", known=["學", "馬", "著", "我"])
+        self.page.wait_for_function("localStorage.getItem('hanzi-known-t2s') === '1'", timeout=10000)
+        self.assertEqual(sorted(self.page.evaluate("JSON.parse(localStorage.getItem('hanzi-known'))")), sorted(["学", "马", "著", "我"]))
+        self.assertIn("known", self.page.get_attribute('#phrase .ch[data-ch="学"]', "class"))
+
+    def test_known_list_is_migrated_only_once(self):   # one fetch of t2s.json per browser, not on every visit
+        self.open("?lang=en")                                          # known=None: the reload keeps what is set below
+        self.page.wait_for_function("localStorage.getItem('hanzi-known-t2s') === '1'", timeout=10000)
+        fetched = []
+        self.page.on("request", lambda r: fetched.append(r.url) if "t2s.json" in r.url else None)
+        self.page.evaluate("localStorage.setItem('hanzi-known', JSON.stringify(['學']))")
+        self.page.reload()
+        self.page.wait_for_selector("html.ready", timeout=20000)
+        self.page.wait_for_timeout(500)
+        self.assertEqual(fetched, [])
+        self.assertEqual(self.page.evaluate("JSON.parse(localStorage.getItem('hanzi-known'))"), ["學"])
+
     # ---- links from other pages and the extension ----
     def test_own_phrase_from_url(self):                            # extension link ?t=
         self.open("?t=" + quote("最近的地铁站在哪里？") + "&mode=zh&lang=en")
@@ -336,6 +409,14 @@ class Site(unittest.TestCase):
         self.open("?t=" + quote("我想学汉字。" * 20) + "&mode=zh&lang=en")
         self.assertLessEqual(self.page.locator("#phrase .ch").count(), 100)
         self.assertIn("first 100", self.page.inner_text("#trans"))
+
+    def test_new_phrase_after_an_own_phrase_is_a_new_one(self):   # showed the own phrase again: it is always last in the list
+        own = "我喜欢喝绿茶"
+        self.open("?t=" + quote(own) + "&mode=zh&lang=en")
+        js = "[...document.querySelectorAll('#phrase .ch')].map(b => b.dataset.ch).join('')"
+        self.assertEqual(self.page.evaluate(js), own)
+        self.page.click('#picker button:has-text("New phrase")')
+        self.page.wait_for_function(f"{js} && {js} !== '{own}'", timeout=10000)
 
     def test_lang_switch_updates_the_url(self):                     # else a reload with ?lang=en brings English back
         self.open("?lang=en")
@@ -613,6 +694,24 @@ class Site(unittest.TestCase):
         self.assertRegex(self.page.inner_text("#card .score"), r"^\d+ of 10 correct$")
         self.page.click("#nx")                                             # another round
         self.page.wait_for_selector("#card .opts button")
+
+    def test_quiz_digits_typed_in_the_search_box_stay_there(self):   # 1–4 answered the question instead
+        self.quiz("?lv=1&lang=en")
+        self.page.click('input[name="q"]')
+        self.page.keyboard.type("12")
+        self.assertEqual(self.page.input_value('input[name="q"]'), "12")
+        self.assertEqual(self.page.locator("#card .opts button:disabled").count(), 0)
+        self.page.evaluate("document.activeElement.blur()")
+        self.page.keyboard.press("1")                                      # outside the box a digit still answers
+        self.assertEqual(self.page.locator("#card .opts button:disabled").count(), 4)
+
+    def test_quiz_lang_switch_updates_the_url(self):                      # ?lang=en won over the choice after a reload
+        self.quiz("?lv=1&lang=en")
+        self.page.click('#lang button[data-v="ru"]')
+        self.assertIn("lang=ru", self.page.url)
+        self.page.reload()
+        self.page.wait_for_selector("#card .opts button")
+        self.assertEqual(self.page.inner_text("#h1"), "Викторина HSK")
 
     def test_quiz_mistakes_are_listed_at_the_end(self):
         self.quiz("?lv=2&lang=en")
