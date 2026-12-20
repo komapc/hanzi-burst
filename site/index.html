@@ -1227,7 +1227,10 @@ function tourMark() {
   document.querySelectorAll('.pulse').forEach(e => e.classList.remove('pulse'));
   const tip = $('#tourTip');
   tip.hidden = tour !== 2;
-  if (tour === 1) { const c = $('#phrase .ch'); if (c) c.classList.add('pulse'); $('#hint').textContent = t('tour1'); }
+  if (tour === 1) {   // пульсирует первый знак, у которого есть части: 今 в 今天天气很好 не разлетелся бы, и тур застрял бы на шаге 1
+    const cs = [...document.querySelectorAll('#phrase .ch')], c = cs.find(b => compsOf(b.dataset.ch).length) || cs[0];
+    if (c) c.classList.add('pulse'); $('#hint').textContent = t('tour1');
+  }
   else $('#hint').textContent = t('hint');
   if (tour === 2) {
     document.querySelectorAll('#tree > .node > .kids > .node > .gw > .glyph').forEach(g => g.classList.add('pulse'));
@@ -1844,7 +1847,10 @@ fetch('/phrase.json').then(r => r.json())
     return (getSeen().length || q0.get('z') || mode === 'ja' ? ensurePool() : 0);
   }).then(async () => {
     const q0 = new URLSearchParams(location.search);
-    let saved = 0; try { saved = parseInt(localStorage.getItem(PHRASE_KEY()) || '0', 10) || 0; } catch (e) {}
+    // сохранённой фразы нет (первый визит): случайная из курируемых, иначе все новые видели одну и ту же 我想学汉字;
+    // switchPhrase её запомнит, и после перезагрузки откроется она же
+    let saved = null; try { const v = localStorage.getItem(PHRASE_KEY()); if (v !== null) saved = parseInt(v, 10) || 0; } catch (e) {}
+    if (saved === null) saved = mode === 'zh' ? Math.floor(Math.random() * D.phrases.length) : 0;
     const zPool = (mode === 'ja' ? D.poolJa : D.pool) || [];
     if (q0.get('z') && (mode === 'ja' || !D.phrases.some(p => p.zh === q0.get('z'))) && zPool.some(p => p.zh === q0.get('z'))) {
       const sn = getSeen(); if (!sn.includes(q0.get('z'))) { sn.push(q0.get('z')); saveSeen(sn); }
