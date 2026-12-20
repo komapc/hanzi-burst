@@ -227,7 +227,7 @@ def en_home():
     one(r'<summary id="introSum">.*?</summary>', '<summary id="introSum">ⓘ About this site</summary>')
     one(r'(?<=<section class="about" id="intro">).*?(?=</section>)', intro_en + "\n  ")
     li = lambda h, t: f'<li><a href="{h}">{t}</a></li>'
-    one(r'<ul id="fl1">.*?</ul>', '<ul id="fl1">' + li("/en/p/", "All phrases") + li("/posters#en", "Radicals posters (PDF)")
+    one(r'<ul id="fl1">.*?</ul>', '<ul id="fl1">' + li("/en/p/", "All phrases") + li("/hsk-quiz?lang=en", "HSK quiz") + li("/posters#en", "Radicals posters (PDF)")
         + li("/extension", "Chrome &amp; Firefox extension") + li("/japanese/", "Kana (Japanese syllabaries)") + "</ul>")
     one(r'<ul id="fl2">.*?</ul>', '<ul id="fl2">' + li("/about", "About") + li("/privacy", "Privacy") + li("https://github.com/komapc/hanzi-burst", "Source code") + "</ul>")
     # скрипт берёт русские строки из HTML; здесь в HTML английские, поэтому русские — константами
