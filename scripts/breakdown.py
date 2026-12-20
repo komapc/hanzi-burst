@@ -83,31 +83,49 @@ PINYIN_OVERRIDES = {
     "著": ["zhù", "zhuó", "zhe"], "氺": ["shuǐ"],
     # первое чтение — то, к которому относится первое значение: викторина HSK, /c/ и /hsk/ показывают их рядом.
     # В MMH здесь первым (часто единственным) стоит чтение другого значения: 只 zhī при «только», 长 zhǎng при «длинный»
-    "干": ["gān", "gàn"], "只": ["zhǐ", "zhī"], "漂": ["piāo", "piào", "piǎo"], "长": ["cháng", "zhǎng"],
-    "倒": ["dǎo", "dào"], "吧": ["ba", "bā"], "呢": ["ne", "ní"], "称": ["chēng", "chèn"], "厂": ["chǎng", "hǎn"],
-    "卷": ["juàn", "juǎn"], "率": ["shuài", "lǜ"], "咳": ["ké", "hāi"], "丧": ["sāng", "sàng"], "咽": ["yān", "yàn", "yè"],
-    "哄": ["hǒng", "hōng", "hòng"], "杠": ["gàng", "gāng"], "茄": ["qié", "jiā"], "菌": ["jūn", "jùn"], "钻": ["zuān", "zuàn"],
+    "干": ["gān", "gàn"], "只": ["zhǐ", "zhī"], "漂": ["piāo", "piào"], "长": ["cháng", "zhǎng"],
+    "倒": ["dǎo", "dào"], "吧": ["ba", "bā"], "呢": ["ne", "ní"], "称": ["chēng"], "厂": ["chǎng"],
+    "卷": ["juàn", "juǎn"], "率": ["shuài", "lǜ"], "咳": ["ké", "hāi"], "丧": ["sāng", "sàng"], "咽": ["yān", "yàn"],
+    "哄": ["hǒng", "hōng"], "杠": ["gàng", "gāng"], "茄": ["qié", "jiā"], "菌": ["jūn", "jùn"], "钻": ["zuān", "zuàn"],
     "仆": ["pú", "pū"], "刨": ["bào", "páo"], "吭": ["háng", "kēng"], "幢": ["zhuàng", "chuáng"], "拓": ["tuò", "tà"],
-    "豁": ["huò", "huō", "huá"], "贾": ["gǔ", "jiǎ"], "遛": ["liù", "liú"], "翘": ["qiáo", "qiào"],
+    "豁": ["huò", "huō"], "贾": ["gǔ", "jiǎ"], "遛": ["liù", "liú"], "翘": ["qiáo", "qiào"],
     # в MMH чтение неверное: 似 sì (shì только в 似的), 尽 jìn «исчерпывать», 绩 jì, 嗦 suō, 掺 chān, 框 kuàng, 脊 jǐ
     "似": ["sì", "shì"], "尽": ["jìn", "jǐn"], "绩": ["jì"], "嗦": ["suō"], "掺": ["chān"], "框": ["kuàng"], "脊": ["jǐ"],
 }
 
-# 只 отдельным словом: после числа или 这/那 это счётное слово zhī (一只猫), иначе наречие «только» zhǐ (我只去过一次).
-# Но перед глаголом это снова «только»: 那只会在电影里发生
-ZHI_MEASURE_AFTER = set("一二两三四五六七八九十百几这那每哪半某")
+# 只 отдельным словом: после числа это счётное слово zhī (一只猫, 一只会飞的鸟); после 这/那 тоже, но перед глаголом
+# это снова «только» (那只会在电影里发生, 这只是开始); в остальных случаях — наречие «только» zhǐ (我只去过一次)
+ZHI_AFTER_NUMBER = set("一二两三四五六七八九十百千万几半")
+ZHI_AFTER_DEMONSTRATIVE = set("这那每哪某")
 ZHI_ONLY_BEFORE = set("会能是有要想好")
-# 倒 отдельным словом: dǎo «падать» (树倒在了地上, 时差还没倒过来), dào «наливать» перед 满 и напитками
-DAO_POUR_BEFORE = set("满水茶酒")
+# 倒 отдельным словом: dào «наливать, переворачивать; зато» по словарю, dǎo «падать» перед 在/下 (树倒在了地上)
+DAO_FALL_BEFORE = set("在下")
+# проверенные вручную фразы, где правило выше ошибается: 倒时差 dǎo
+PHRASE_READINGS = {("我时差还没倒过来呢。", "倒"): "dǎo"}
+# значение отдельного слова, когда его чтение не первое у знака: иначе под 一只猫 стояло бы «только» (значение знака),
+# а у CEDICT для 只 zhī первая статья — «начинающее созревать зерно»
+READING_GLOSS = {
+    ("只", "zhī"): ("measure word for animals and for one of a pair", "счётное слово для животных и для одного из пары"),
+    ("得", "de"): ("structural particle after a verb: how, how much", "служебная частица после глагола: как, насколько"),
+    ("地", "de"): ("structural particle before a verb (-ly)", "служебная частица перед глаголом (-о, -и)"),
+    ("干", "gàn"): ("to do, to work", "делать, работать"),
+    ("子", "zi"): ("noun suffix", "суффикс существительного"),
+    ("倒", "dào"): ("to pour; upside down; but, actually", "наливать; вверх дном; зато, всё-таки"),
+}
 
 
-def context_reading(w, prev, nxt):
+def context_reading(w, prev, nxt, zh=""):
     """Чтение слова, которое зависит от соседних слов; None — брать первую статью CEDICT."""
+    if (zh, w) in PHRASE_READINGS:
+        return [PHRASE_READINGS[zh, w]]
     if w == "只":
-        measure = prev and prev[-1] in ZHI_MEASURE_AFTER and not (nxt and nxt[0] in ZHI_ONLY_BEFORE)
-        return ["zhī"] if measure else ["zhǐ"]
+        if prev and prev[-1] in ZHI_AFTER_NUMBER:
+            return ["zhī"]
+        if prev and prev[-1] in ZHI_AFTER_DEMONSTRATIVE and not (nxt and nxt[0] in ZHI_ONLY_BEFORE):
+            return ["zhī"]
+        return ["zhǐ"]
     if w == "倒":
-        return ["dào"] if nxt and nxt[0] in DAO_POUR_BEFORE else ["dǎo"]
+        return ["dǎo"] if nxt and nxt[0] in DAO_FALL_BEFORE else ["dào"]
     return None
 
 
@@ -522,7 +540,9 @@ def main():
                 entry = {"word": w, "chars": list(w)}
                 if not slim:
                     entry["cedict"] = [dict(e, defs_ru=[tr.get(x, x) for x in e["defs"]]) for e in words.get(w, [])[:2]]
-                syl = context_reading(w, han(i - 1), han(i + 1)) or (words[w][0]["pinyin"].split() if w in words else [])
+                syl = context_reading(w, han(i - 1), han(i + 1), pd["zh"]) or (words[w][0]["pinyin"].split() if w in words else [])
+                if len(w) == 1 and syl and (w, syl[0]) in READING_GLOSS:
+                    entry["gloss"], entry["gloss_ru"] = READING_GLOSS[w, syl[0]]
                 if len(syl) == len(w):  # чтение в контексте слова (好 hǎo/hào, 了 le/liǎo)
                     entry["pinyin"] = syl
                 parsed.append(entry)

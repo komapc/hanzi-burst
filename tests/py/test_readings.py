@@ -63,17 +63,46 @@ class HeadlineReading(unittest.TestCase):
 class ContextReading(unittest.TestCase):
     def test_zhi(self):
         self.assertEqual(breakdown.context_reading("只", "一", "猫"), ["zhī"])       # 一只猫
+        self.assertEqual(breakdown.context_reading("只", "一", "会"), ["zhī"])       # 一只会飞的鸟: after a number always
         self.assertEqual(breakdown.context_reading("只", "这", "苹果"), ["zhī"])     # 这只苹果
-        self.assertEqual(breakdown.context_reading("只", "我", "去"), ["zhǐ"])       # 我只去过一次
         self.assertEqual(breakdown.context_reading("只", "那", "会"), ["zhǐ"])       # 那只会在电影里发生
+        self.assertEqual(breakdown.context_reading("只", "我", "去"), ["zhǐ"])       # 我只去过一次
         self.assertEqual(breakdown.context_reading("只", "", "剩下"), ["zhǐ"])       # 只剩下两天了
 
     def test_dao(self):
         self.assertEqual(breakdown.context_reading("倒", "树", "在"), ["dǎo"])       # 树倒在了地上
         self.assertEqual(breakdown.context_reading("倒", "杯子", "满"), ["dào"])     # 杯子倒满了牛奶
+        self.assertEqual(breakdown.context_reading("倒", "", "了"), ["dào"])         # 倒了一杯水
+        self.assertEqual(breakdown.context_reading("倒", "没", "过来", "我时差还没倒过来呢。"), ["dǎo"])   # 倒时差
 
     def test_other_words_use_the_dictionary(self):
         self.assertIsNone(breakdown.context_reading("好", "很", ""))
+
+    def test_gloss_follows_the_reading(self):   # 一只猫 showed «только», the meaning of the character
+        self.assertIn("measure word", breakdown.READING_GLOSS["只", "zhī"][0])
+        self.assertTrue(all(len(v) == 2 and all(v) for v in breakdown.READING_GLOSS.values()))
+
+
+class ReviewedPhrases(unittest.TestCase):
+    """Every standalone 只/倒 in the pool, read by hand. A new phrase with them fails here until it is read too."""
+    REVIEWED = {
+        "我只去过一次。": "zhǐ", "对不起，我们只收现金。": "zhǐ", "一本小书卖五只角子。": "zhī",
+        "我有一只黑狗和一只白狗。": "zhī zhī", "床下有一只猫。": "zhī", "树倒在了地上。": "dǎo", "我养过一只猫。": "zhī",
+        "这里只卖女鞋。": "zhǐ", "他有一只狗。": "zhī", "你有三只猫。": "zhī", "他有两只猫。": "zhī",
+        "那只会在电影里发生。": "zhǐ", "我只会等三分钟。": "zhǐ", "我把这个杯子倒满了牛奶": "dào", "这只苹果非常红。": "zhī",
+        "我看见一只猫追着一只狗跑。": "zhī zhī", "我只想要一个明确的答案。": "zhǐ", "我累得只想躺在床上。": "zhǐ",
+        "大熊猫只住在中国里。": "zhǐ", "书桌下有一只猫。": "zhī", "我们有两只耳朵。": "zhī", "只剩下两天了。": "zhǐ",
+        "那只狗像子弹飞走了。": "zhī", "黑猫在吃一只白老鼠。": "zhī", "写字台下是一只苹果。": "zhī", "我只睡了三个小时觉。": "zhǐ",
+        "我时差还没倒过来呢。": "dǎo", "我只会说一点法语。": "zhǐ", "我现在只想睡点觉。": "zhǐ", "我们只做维族式的饭菜。": "zhǐ",
+        "那只鸟是什么？": "zhī", "我只知道我什么都不知道。": "zhǐ",
+    }
+    CANTONESE = {"呢只字点解？", "只只手机贵到着火！"}   # not Mandarin: a separate fix (Wiktionary phrases)
+
+    def test_readings(self):
+        pool = json.loads((ROOT / "site/pool.json").read_text(encoding="utf-8"))
+        got = {p["zh"]: " ".join(w["pinyin"][0] for w in p["words"] if w["word"] in ("只", "倒") and "pinyin" in w) for p in pool}
+        got = {k: v for k, v in got.items() if v and k not in self.CANTONESE}
+        self.assertEqual(got, self.REVIEWED)
 
 
 class Pool(unittest.TestCase):
@@ -89,6 +118,17 @@ class Pool(unittest.TestCase):
     def test_particle_ba(self):
         got = {tuple(w["pinyin"]) for p in self.phrases for w in p["words"] if w["word"] == "吧" and "pinyin" in w}
         self.assertEqual(got, {("ba",)})
+
+    def test_measure_word_zhi_has_its_own_meaning(self):
+        ws = [w for p in self.pool for w in p["words"] if w["word"] == "只" and w.get("pinyin") == ["zhī"]]
+        self.assertTrue(ws)
+        self.assertTrue(all(w.get("gloss_ru", "").startswith("счётное слово") for w in ws))
+
+    def test_read_and_rejected_phrases_stay_out(self):
+        import build_tatoeba_pool
+        self.assertIn("509684", build_tatoeba_pool.SKIP_IDS)
+        rejected = {"他为什么看上去很黑？", "什么是非死不可？", "要么你去，要么我去。"}
+        self.assertFalse(rejected & {p["zh"] for p in self.pool})
 
     def test_no_duplicates(self):
         zh = [p["zh"] for p in self.pool]
