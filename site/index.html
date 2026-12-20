@@ -1227,7 +1227,10 @@ function tourMark() {
   document.querySelectorAll('.pulse').forEach(e => e.classList.remove('pulse'));
   const tip = $('#tourTip');
   tip.hidden = tour !== 2;
-  if (tour === 1) { const c = $('#phrase .ch'); if (c) c.classList.add('pulse'); $('#hint').textContent = t('tour1'); }
+  if (tour === 1) {   // пульсирует первый знак, у которого есть части: 今 в 今天天气很好 не разлетелся бы, и тур застрял бы на шаге 1
+    const cs = [...document.querySelectorAll('#phrase .ch')], c = cs.find(b => compsOf(b.dataset.ch).length) || cs[0];
+    if (c) c.classList.add('pulse'); $('#hint').textContent = t('tour1');
+  }
   else $('#hint').textContent = t('hint');
   if (tour === 2) {
     document.querySelectorAll('#tree > .node > .kids > .node > .gw > .glyph').forEach(g => g.classList.add('pulse'));

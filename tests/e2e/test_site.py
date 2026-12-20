@@ -68,10 +68,14 @@ class Site(unittest.TestCase):
         self.ctx.close()
         self.assertEqual(self.errors, [], "JS errors on the page")
 
-    def open(self, query="", script="s", known=None, tour=False):
-        """Load the home page with a clean profile: tour done (unless tour=True), consent declined, the chosen 简/繁."""
+    def open(self, query="", script="s", known=None, tour=False, phrase=0):
+        """Load the home page with a clean profile: tour done (unless tour=True), consent declined, the chosen 简/繁.
+        phrase: the saved phrase index (0 = 我想学汉字), so tests don't depend on the random first phrase of a new visitor;
+        None = a first visit. With tour=True nothing is saved (a saved phrase means "not a first visit"): pass ?p= instead."""
         init = ("" if tour else "localStorage.setItem('hanzi-tour','done');") + \
             f"localStorage.setItem('lipu-consent','no');localStorage.setItem('hanzi-script','{script}');"
+        if phrase is not None and not tour:
+            init += f"localStorage.setItem('hanzi-phrase','{int(phrase)}');"
         if known is not None:
             init += f"localStorage.setItem('hanzi-known', JSON.stringify({list(known)!r}));"
         self.page.add_init_script(init)
@@ -114,7 +118,7 @@ class Site(unittest.TestCase):
         return self.page.eval_on_selector_all("#phrase .ch", "bs => bs.map(b => b.dataset.ch).join('')")
 
     def test_first_visit_phrase_is_kept_after_a_reload(self):       # random for a new visitor, then remembered
-        self.open("?lang=en")
+        self.open("?lang=en", phrase=None)
         first = self.phrase_text()
         self.assertTrue(first)
         self.assertIsNotNone(self.page.evaluate("localStorage.getItem('hanzi-phrase')"))
@@ -135,7 +139,7 @@ class Site(unittest.TestCase):
 
     def test_saved_phrase_zero_is_not_replaced(self):               # a saved "0" is a choice, not "nothing saved"
         self.page.add_init_script("localStorage.setItem('hanzi-phrase','0')")
-        self.open("?lang=en")
+        self.open("?lang=en", phrase=None)
         self.assertTrue(self.phrase_text().startswith("我想学汉字"))
 
     def test_clicking_a_phrase_character_opens_its_tree(self):
@@ -165,7 +169,7 @@ class Site(unittest.TestCase):
         self.assertTrue(self.page.locator("#picker").is_visible())
 
     def test_open_param_keeps_a_phrase_with_that_character(self):
-        self.open("?open=" + quote("想") + "&p=0")                 # phrase 0 is 我想学汉字
+        self.open("?open=" + quote("想"))                          # the first phrase is 我想学汉字
         self.assertTrue(self.page.locator("#phrase .ch.sel").is_visible())
 
     def test_open_param_with_an_unknown_character_shows_the_phrase(self):
@@ -276,7 +280,7 @@ class Site(unittest.TestCase):
 
     # ---- 简 / 繁 (#80, #91, #93) ----
     def test_traditional_phrase_is_converted(self):
-        self.open("?open=" + quote("学") + "&lang=en&p=0", script="t")   # phrase 0 is 我想学汉字
+        self.open("?open=" + quote("学") + "&lang=en", script="t")
         self.assertEqual(self.tree()[0], "學")                    # the traditional form is broken down
         self.assertIn("學", self.page.inner_text("#gloss"))
 
@@ -294,7 +298,7 @@ class Site(unittest.TestCase):
         self.assertEqual(self.tree()[0], "學")
 
     def test_copy_in_traditional_copies_what_is_shown(self):
-        self.open("?lang=en&p=0", script="t")
+        self.open("?lang=en", script="t")
         self.page.click("#copy > summary")
         self.page.click("#cpGo")
         self.page.wait_for_timeout(300)
@@ -620,12 +624,19 @@ class Site(unittest.TestCase):
 
     # ---- first visit ----
     def test_tour_tip_sits_on_top_of_the_card(self):                # desktop grid used to drop it below #info
-        self.open("?lang=en", tour=True)
+        self.open("?lang=en&p=0", tour=True)
         self.page.click("#phrase .ch.pulse")
         tip = self.page.wait_for_selector("#tourTip:not([hidden])").bounding_box()
         bar = self.page.locator("#card .toolbar").bounding_box()
         self.assertLessEqual(tip["y"] + tip["height"], bar["y"] + 1)
         self.assertIn("+", self.page.inner_text("#tourTip"))
+
+    def test_tour_pulses_a_character_that_bursts(self):           # 今 of 今天天气很好 has no parts: the tour stuck at step 1
+        self.open("?lang=en&p=2", tour=True)
+        self.assertTrue(self.phrase_text().startswith("今天"))
+        self.assertEqual(self.page.get_attribute("#phrase .ch.pulse", "data-ch"), "天")
+        self.page.click("#phrase .ch.pulse")
+        self.page.wait_for_selector("#tourTip:not([hidden])")
 
     def test_root_tile_buttons_are_not_clipped(self):               # ★ and +/− stick out 10px above the tile
         self.open("?open=" + quote("想") + "&lang=en")

@@ -117,6 +117,15 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class FirstPhrase(unittest.TestCase):
+    def test_every_curated_phrase_has_a_character_with_parts(self):   # a new visitor gets a random one; the tour pulses
+        import json, re                                                # its first character with parts and asks to click it
+        d = json.loads((ROOT / "site/phrase.json").read_text(encoding="utf-8"))
+        han = re.compile(r"[\u3400-\u9fff]")
+        bad = [p["zh"] for p in d["phrases"] if not any((d["chars"].get(c) or {}).get("components") for c in p["zh"] if han.match(c))]
+        self.assertEqual(bad, [])
+
+
 class Redirects(unittest.TestCase):
     def test_permanent_redirects_for_the_built_site(self):
         import tempfile
