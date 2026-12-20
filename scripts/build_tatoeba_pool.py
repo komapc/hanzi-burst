@@ -8,7 +8,10 @@
 внутри уровня: есть ru, длина 6..12, частотные знаки. Старые записи Tatoeba в пуле заменяются,
 Wiktionary / Common Voice остаются. Курируемые фразы (data/phrases.json) пропускаем как дубли.
 
-  python3 -I scripts/build_tatoeba_pool.py [--top 1300] [--dry-run]
+--keep-old: старые записи не удаляются, к пулу добавляются только новые фразы из тех, что выбрала бы пересборка.
+Так у старых фраз остаются страницы /p/<sha1> и место в «виденных» у посетителей (по ним считается номер фразы).
+
+  python3 -I scripts/build_tatoeba_pool.py [--top 1300] [--keep-old] [--dry-run]
 После: python3 -I scripts/clean_pool.py && python3 -I scripts/breakdown.py data/phrases.json site/phrase.json data/pool.json
 """
 import argparse
@@ -34,6 +37,7 @@ QUOTA = {1: 300, 2: 400, 3: 500, 4: 500, 5: 450, 6: 400, 7: 450}
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--top", type=int, default=1300)
+    ap.add_argument("--keep-old", action="store_true", help="не удалять старые фразы Tatoeba, только добавить новые")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
 
@@ -105,6 +109,11 @@ def main():
     for p in picked:
         if not p["ru"]:
             del p["ru"]
+    if a.keep_old:
+        old = {norm(x["zh"]) for x in pool}
+        old_sets = {frozenset(k) for k in old}
+        keep, picked = pool, [p for p in picked if norm(p["zh"]) not in old and frozenset(norm(p["zh"])) not in old_sets]
+        print(f"--keep-old: добавлено {len(picked)}")
     POOL.write_text(json.dumps(keep + picked, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"записано {len(keep) + len(picked)}")
 

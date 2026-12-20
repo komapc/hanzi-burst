@@ -652,6 +652,15 @@ class Site(unittest.TestCase):
         self.assertEqual(self.page.inner_text("#h1"), "Викторина HSK")
         self.assertIn("on", self.page.get_attribute('#lv button[data-v="1"]', "class"))
 
+    def test_quiz_rows_pair_the_reading_with_its_meaning(self):   # 只 zhī «только», 题 «лоб», 长 zhǎng «длинный»
+        self.quiz("?lv=2")
+        rows = self.page.evaluate("fetch('/data/hskq/2.json').then(r => r.json())")
+        got = {r[0]: (r[1].split(", ")[0], r[4]) for r in rows}
+        self.assertEqual(got["只"], ("zhǐ", "только, лишь, просто"))
+        self.assertEqual(got["长"][0], "cháng")
+        self.assertEqual(got["题"][1], "тема")
+        self.assertEqual(got["运"][1], "двигать, перевозить")
+
     def test_hsk_page_links_to_its_quiz(self):
         self.page.goto(self.base + "hsk/4")
         self.page.click("a.cta[href^='/hsk-quiz']")

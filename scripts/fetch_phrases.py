@@ -31,20 +31,29 @@ def read_tsv(name):
             yield line.rstrip("\n").split("\t")
 
 
-def traditional_only_chars():
-    """Иероглифы, которые встречаются только как традиционные формы (есть упрощённый аналог)."""
-    out = set()
-    for line in CEDICT.read_text(encoding="utf-8").splitlines():
+# Встречаются и в упрощённых словах (著名, 於菟, 乾坤), но в предложениях Tatoeba почти всегда традиционные: 看著, 於是, 乾淨
+TRADITIONAL_ANYWAY = set("著於乾")
+
+
+def traditional_only_chars(lines=None):
+    """Иероглифы, которые встречаются только как традиционные формы (есть упрощённый аналог).
+
+    Знак, который стоит и в упрощённой записи какого-нибудь слова, традиционным не считается: из-за пар
+    么→幺 (вариант), 座標→坐标 и 份子→分子 раньше выпадали 么, 座, 份, и в пуле не было ни одной фразы с 什么."""
+    if lines is None:
+        lines = CEDICT.read_text(encoding="utf-8").splitlines()
+    out, simplified = set(), set()
+    for line in lines:
         if line.startswith("#"):
             continue
         parts = line.split(" ", 2)
-        if len(parts) < 3 or len(parts[0]) != len(parts[1]):
+        if len(parts) < 3:
             continue
         trad, simp = parts[0], parts[1]
-        for t, s in zip(trad, simp):
-            if t != s:
-                out.add(t)
-    return out
+        simplified.update(simp)
+        if len(trad) == len(simp):
+            out.update(t for t, s in zip(trad, simp) if t != s)
+    return (out - simplified) | TRADITIONAL_ANYWAY
 
 
 def main():
