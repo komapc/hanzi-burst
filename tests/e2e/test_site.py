@@ -110,6 +110,34 @@ class Site(unittest.TestCase):
         self.assertGreater(self.page.locator("#phrase .ch").count(), 0)
         self.assertTrue(self.page.inner_text("#trans").strip())
 
+    def phrase_text(self):
+        return self.page.eval_on_selector_all("#phrase .ch", "bs => bs.map(b => b.dataset.ch).join('')")
+
+    def test_first_visit_phrase_is_kept_after_a_reload(self):       # random for a new visitor, then remembered
+        self.open("?lang=en")
+        first = self.phrase_text()
+        self.assertTrue(first)
+        self.assertIsNotNone(self.page.evaluate("localStorage.getItem('hanzi-phrase')"))
+        self.page.reload(); self.page.wait_for_selector("html.ready", timeout=20000)
+        self.assertEqual(self.phrase_text(), first)
+
+    def test_first_visit_phrase_varies(self):
+        seen = set()
+        for _ in range(6):                                          # 51 phrases: six clean profiles all on one is ~1e-8
+            ctx = self.browser.new_context(locale="en-US")
+            page = ctx.new_page()
+            page.add_init_script("localStorage.setItem('hanzi-tour','done');localStorage.setItem('lipu-consent','no')")
+            page.goto(self.base + "?lang=en")
+            page.wait_for_selector("html.ready", timeout=20000)
+            seen.add(page.eval_on_selector_all("#phrase .ch", "bs => bs.map(b => b.dataset.ch).join('')"))
+            ctx.close()
+        self.assertGreater(len(seen), 1)
+
+    def test_saved_phrase_zero_is_not_replaced(self):               # a saved "0" is a choice, not "nothing saved"
+        self.page.add_init_script("localStorage.setItem('hanzi-phrase','0')")
+        self.open("?lang=en")
+        self.assertTrue(self.phrase_text().startswith("我想学汉字"))
+
     def test_clicking_a_phrase_character_opens_its_tree(self):
         self.open("?lang=en")
         ch = self.page.locator("#phrase .ch").first
@@ -137,7 +165,7 @@ class Site(unittest.TestCase):
         self.assertTrue(self.page.locator("#picker").is_visible())
 
     def test_open_param_keeps_a_phrase_with_that_character(self):
-        self.open("?open=" + quote("想"))                          # the first phrase is 我想学汉字
+        self.open("?open=" + quote("想") + "&p=0")                 # phrase 0 is 我想学汉字
         self.assertTrue(self.page.locator("#phrase .ch.sel").is_visible())
 
     def test_open_param_with_an_unknown_character_shows_the_phrase(self):
@@ -248,7 +276,7 @@ class Site(unittest.TestCase):
 
     # ---- 简 / 繁 (#80, #91, #93) ----
     def test_traditional_phrase_is_converted(self):
-        self.open("?open=" + quote("学") + "&lang=en", script="t")
+        self.open("?open=" + quote("学") + "&lang=en&p=0", script="t")   # phrase 0 is 我想学汉字
         self.assertEqual(self.tree()[0], "學")                    # the traditional form is broken down
         self.assertIn("學", self.page.inner_text("#gloss"))
 
@@ -266,7 +294,7 @@ class Site(unittest.TestCase):
         self.assertEqual(self.tree()[0], "學")
 
     def test_copy_in_traditional_copies_what_is_shown(self):
-        self.open("?lang=en", script="t")
+        self.open("?lang=en&p=0", script="t")
         self.page.click("#copy > summary")
         self.page.click("#cpGo")
         self.page.wait_for_timeout(300)

@@ -1844,7 +1844,10 @@ fetch('/phrase.json').then(r => r.json())
     return (getSeen().length || q0.get('z') || mode === 'ja' ? ensurePool() : 0);
   }).then(async () => {
     const q0 = new URLSearchParams(location.search);
-    let saved = 0; try { saved = parseInt(localStorage.getItem(PHRASE_KEY()) || '0', 10) || 0; } catch (e) {}
+    // сохранённой фразы нет (первый визит): случайная из курируемых, иначе все новые видели одну и ту же 我想学汉字;
+    // switchPhrase её запомнит, и после перезагрузки откроется она же
+    let saved = null; try { const v = localStorage.getItem(PHRASE_KEY()); if (v !== null) saved = parseInt(v, 10) || 0; } catch (e) {}
+    if (saved === null) saved = mode === 'zh' ? Math.floor(Math.random() * D.phrases.length) : 0;
     const zPool = (mode === 'ja' ? D.poolJa : D.pool) || [];
     if (q0.get('z') && (mode === 'ja' || !D.phrases.some(p => p.zh === q0.get('z'))) && zPool.some(p => p.zh === q0.get('z'))) {
       const sn = getSeen(); if (!sn.includes(q0.get('z'))) { sn.push(q0.get('z')); saveSeen(sn); }
