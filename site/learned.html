@@ -47,12 +47,12 @@ const T = {
       empty:'Пока ничего не отмечено. Открой иероглиф во фразе и нажми «Знаю». Ключи, выученные в игре, тоже попадают сюда.',goPh:'К фразам',goGame:'Учить ключи в игре',loading:'Загружаю…',
       sum:(n,p,r)=>`Известно иероглифов: ${n}. Частей в них: ${p}. Готово к изучению: ${r}.`,
       hint:'Список хранится только в этом браузере.', partKnown:'отмечена', partMet:'встречается',
-      hsk:'Прогресс по уровням HSK 3.0', todo:n=>`HSK ${n}: ещё не знаю`, all:'Все знаки этого уровня отмечены 🎉'},
+      hsk:'Прогресс по уровням HSK 3.0', todo:n=>`HSK ${n}: ещё не знаю`, quiz:n=>`Викторина HSK ${n} →`, all:'Все знаки этого уровня отмечены 🎉'},
   en:{title:'My characters',back:'← Hanzi Burst',known:'Known characters',parts:'Parts (radicals) inside known characters',ready:'Ready to learn: all parts known',some:'Some parts known',
       empty:'Nothing marked yet. Open a character in a phrase and press “Know it”. Radicals you learn in the game show up here too.',goPh:'Go to phrases',goGame:'Learn radicals in the game',loading:'Loading…',
       sum:(n,p,r)=>`Known characters: ${n}. Parts inside them: ${p}. Ready to learn: ${r}.`,
       hint:'The list is stored only in this browser.', partKnown:'marked', partMet:'seen',
-      hsk:'Progress by HSK 3.0 level', todo:n=>`HSK ${n}: not yet known`, all:'Every character of this level is marked 🎉'},
+      hsk:'Progress by HSK 3.0 level', todo:n=>`HSK ${n}: not yet known`, quiz:n=>`HSK ${n} quiz →`, all:'Every character of this level is marked 🎉'},
 };
 let lang = 'ru', known = [];
 try { lang = localStorage.getItem('hanzi-lang') || (navigator.language.startsWith('ru') ? 'ru' : 'en'); } catch (e) {}
@@ -120,7 +120,10 @@ function renderHsk() {
   }).join('');
   if (!openLv) { $todo.innerHTML = ''; return; }
   const rest = [...HSK[openLv]].filter(c => !ks.has(c));
-  $todo.innerHTML = `<h2>${t('todo')(lvName(openLv))} <small>${rest.length}</small></h2>` +
+  // викторина по уровню: если в нём уже есть отмеченные знаки — сразу по ним
+  const got = [...HSK[openLv]].length - rest.length;
+  $todo.innerHTML = `<p><a class="gb alt" href="/hsk-quiz?lv=${openLv}&set=${got ? 'known' : 'all'}&lang=${lang}">${t('quiz')(lvName(openLv))}</a></p>` +
+    `<h2>${t('todo')(lvName(openLv))} <small>${rest.length}</small></h2>` +
     (rest.length ? `<div class="grid">${rest.map(c => cardHtml(c, '')).join('')}</div>` : `<p class="m">${t('all')}</p>`);
   fillGlyphs();
 }

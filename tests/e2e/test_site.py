@@ -554,6 +554,78 @@ class Site(unittest.TestCase):
         self.page.click("#reset")
         self.assertEqual(self.page.evaluate("localStorage.getItem('hanzi-radicals-srs')"), "{}")
 
+    # ---- HSK quiz (/hsk-quiz) ----
+    def quiz(self, query="", known=None):
+        init = "localStorage.setItem('lipu-consent','no');"
+        if known is not None:
+            init += f"localStorage.setItem('hanzi-known', JSON.stringify({list(known)!r}));"
+        self.page.add_init_script(init)
+        self.page.goto(self.base + "hsk-quiz" + query)
+        self.page.wait_for_selector("#card .opts button, #toAll", timeout=10000)
+
+    def quiz_answer(self, right=True):
+        """Click the right (or a wrong) option of the current question; returns the character asked."""
+        ch = self.page.inner_text("#card .q")
+        self.page.click(f'#card .opts button[data-c="{ch}"]' if right else f'#card .opts button:not([data-c="{ch}"]) >> nth=0')
+        return ch
+
+    def test_quiz_round_of_ten_then_results(self):
+        self.quiz("?lv=1&lang=en")
+        for _ in range(10):
+            opts = self.page.locator("#card .opts button")
+            self.assertEqual(opts.count(), 4)
+            self.assertEqual(len(set(opts.all_inner_texts())), 4)          # no two options read the same
+            opts.first.click()
+            self.assertEqual(self.page.locator("#card .opts button.ok").count(), 1)
+            self.page.click("#nx")
+        self.assertRegex(self.page.inner_text("#card .score"), r"^\d+ of 10 correct$")
+        self.page.click("#nx")                                             # another round
+        self.page.wait_for_selector("#card .opts button")
+
+    def test_quiz_mistakes_are_listed_at_the_end(self):
+        self.quiz("?lv=2&lang=en")
+        wrong = self.quiz_answer(right=False)
+        self.assertEqual(self.page.locator("#card .opts button.bad").count(), 1)
+        self.page.click("#nx")
+        for _ in range(9):
+            self.quiz_answer()
+            self.page.click("#nx")
+        self.assertEqual(self.page.inner_text("#card .score"), "9 of 10 correct")
+        self.assertEqual(self.page.locator("#card .miss li").count(), 1)
+        self.assertEqual(self.page.inner_text("#card .miss .z"), wrong)
+
+    def test_quiz_known_only_asks_the_known_characters(self):
+        known = ["不", "子", "大", "人", "一"]                                # all HSK 1
+        self.quiz("?lv=1&set=known&lang=en", known=known + ["呆"])   # 呆 is HSK 5: not counted
+        self.assertIn("Only known · 5", self.page.inner_text("#set"))
+        self.assertIn("of 5", self.page.inner_text("#prog"))
+        asked = []
+        for _ in range(5):
+            asked.append(self.quiz_answer())
+            self.page.click("#nx")
+        self.assertEqual(sorted(asked), sorted(known))
+        self.assertEqual(self.page.inner_text("#card .score"), "5 of 5 correct")
+
+    def test_quiz_known_with_nothing_marked_offers_all(self):
+        self.quiz("?lv=3&set=known&lang=en", known=[])
+        self.assertIn("HSK 3", self.page.inner_text("#card"))
+        self.page.click("#toAll")
+        self.page.wait_for_selector("#card .opts button")
+        self.assertEqual(self.page.evaluate("JSON.parse(localStorage.getItem('hanzi-quiz'))"), {"lv": "3", "set": "all"})
+        self.page.reload(); self.page.wait_for_selector("#card .opts button")
+        self.assertIn("on", self.page.get_attribute('#set button[data-v="all"]', "class"))   # the address follows the choice
+
+    def test_quiz_ignores_object_keys(self):
+        self.quiz("?lv=constructor&set=constructor&lang=constructor")
+        self.assertEqual(self.page.inner_text("#h1"), "Викторина HSK")
+        self.assertIn("on", self.page.get_attribute('#lv button[data-v="1"]', "class"))
+
+    def test_hsk_page_links_to_its_quiz(self):
+        self.page.goto(self.base + "hsk/4")
+        self.page.click("a.cta[href^='/hsk-quiz']")
+        self.page.wait_for_selector("#card .opts button")
+        self.assertIn("on", self.page.get_attribute('#lv button[data-v="4"]', "class"))
+
     def test_link_to_a_character_outside_the_phrase_data_loads_it(self):   # review 3: xref without loadChars
         self.open("?open=" + quote("马") + "&lang=en")
         self.page.click('#info a.xr[data-ch="馬"]')
