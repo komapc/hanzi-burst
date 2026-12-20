@@ -81,7 +81,52 @@ def load_glyphs(needed):
 PINYIN_OVERRIDES = {
     "地": ["dì", "de"], "子": ["zǐ", "zi"], "卜": ["bǔ", "bo"], "裳": ["cháng", "shang"],
     "著": ["zhù", "zhuó", "zhe"], "氺": ["shuǐ"],
+    # первое чтение — то, к которому относится первое значение: викторина HSK, /c/ и /hsk/ показывают их рядом.
+    # В MMH здесь первым (часто единственным) стоит чтение другого значения: 只 zhī при «только», 长 zhǎng при «длинный»
+    "干": ["gān", "gàn"], "只": ["zhǐ", "zhī"], "漂": ["piāo", "piào"], "长": ["cháng", "zhǎng"],
+    "倒": ["dǎo", "dào"], "吧": ["ba", "bā"], "呢": ["ne", "ní"], "称": ["chēng"], "厂": ["chǎng"],
+    "卷": ["juàn", "juǎn"], "率": ["shuài", "lǜ"], "咳": ["ké", "hāi"], "丧": ["sāng", "sàng"], "咽": ["yān", "yàn"],
+    "哄": ["hǒng", "hōng"], "杠": ["gàng", "gāng"], "茄": ["qié", "jiā"], "菌": ["jūn", "jùn"], "钻": ["zuān", "zuàn"],
+    "仆": ["pú", "pū"], "刨": ["bào", "páo"], "吭": ["háng", "kēng"], "幢": ["zhuàng", "chuáng"], "拓": ["tuò", "tà"],
+    "豁": ["huò", "huō"], "贾": ["gǔ", "jiǎ"], "遛": ["liù", "liú"], "翘": ["qiáo", "qiào"],
+    # в MMH чтение неверное: 似 sì (shì только в 似的), 尽 jìn «исчерпывать», 绩 jì, 嗦 suō, 掺 chān, 框 kuàng, 脊 jǐ
+    "似": ["sì", "shì"], "尽": ["jìn", "jǐn"], "绩": ["jì"], "嗦": ["suō"], "掺": ["chān"], "框": ["kuàng"], "脊": ["jǐ"],
 }
+
+# 只 отдельным словом: после числа это счётное слово zhī (一只猫, 一只会飞的鸟); после 这/那 тоже, но перед глаголом
+# это снова «только» (那只会在电影里发生, 这只是开始); в остальных случаях — наречие «только» zhǐ (我只去过一次)
+ZHI_AFTER_NUMBER = set("一二两三四五六七八九十百千万几半")
+ZHI_AFTER_DEMONSTRATIVE = set("这那每哪某")
+ZHI_ONLY_BEFORE = set("会能是有要想好")
+# 倒 отдельным словом: dào «наливать, переворачивать; зато» по словарю, dǎo «падать» перед 在/下 (树倒在了地上)
+DAO_FALL_BEFORE = set("在下")
+# проверенные вручную фразы, где правило выше ошибается: 倒时差 dǎo
+PHRASE_READINGS = {("我时差还没倒过来呢。", "倒"): "dǎo"}
+# значение отдельного слова, когда его чтение не первое у знака: иначе под 一只猫 стояло бы «только» (значение знака),
+# а у CEDICT для 只 zhī первая статья — «начинающее созревать зерно»
+READING_GLOSS = {
+    ("只", "zhī"): ("measure word for animals and for one of a pair", "счётное слово для животных и для одного из пары"),
+    ("得", "de"): ("structural particle after a verb: how, how much", "служебная частица после глагола: как, насколько"),
+    ("地", "de"): ("structural particle before a verb (-ly)", "служебная частица перед глаголом (-о, -и)"),
+    ("干", "gàn"): ("to do, to work", "делать, работать"),
+    ("子", "zi"): ("noun suffix", "суффикс существительного"),
+    ("倒", "dào"): ("to pour; upside down; but, actually", "наливать; вверх дном; зато, всё-таки"),
+}
+
+
+def context_reading(w, prev, nxt, zh=""):
+    """Чтение слова, которое зависит от соседних слов; None — брать первую статью CEDICT."""
+    if (zh, w) in PHRASE_READINGS:
+        return [PHRASE_READINGS[zh, w]]
+    if w == "只":
+        if prev and prev[-1] in ZHI_AFTER_NUMBER:
+            return ["zhī"]
+        if prev and prev[-1] in ZHI_AFTER_DEMONSTRATIVE and not (nxt and nxt[0] in ZHI_ONLY_BEFORE):
+            return ["zhī"]
+        return ["zhǐ"]
+    if w == "倒":
+        return ["dǎo"] if nxt and nxt[0] in DAO_FALL_BEFORE else ["dào"]
+    return None
 
 
 def load_mmh():
@@ -171,7 +216,8 @@ def load_cedict():
         d = json.loads(line)
         if d.get("pinyin"):
             main_py[d["character"]] = d["pinyin"][0]
-    main_py.update({"长": "cháng", "得": "de"})   # во фразах чаще «длинный» и служебное 得, чем первое чтение MMH
+    # во фразах чаще «длинный», служебное 得 и частица 吧 (все 52 случая в пуле), чем первое чтение MMH
+    main_py.update({"长": "cháng", "得": "de", "吧": "ba", "只": "zhǐ"})
     variant = re.compile(r"^(old |archaic |Japanese |erroneous |unofficial )?variant of |^used in ")
     for simp, es in words.items():
         if len(es) > 1:
@@ -345,6 +391,46 @@ DEFINITION_OVERRIDES = {
     "周": ("week; circumference, around; Zhou dynasty", "неделя; окружность, вокруг; династия Чжоу"),
     "春": ("spring (season); vitality; love", "весна; жизненная сила; любовь"),
     "适": ("suitable, fitting; comfortable", "подходящий, уместный; удобный"),
+    # HSK 1–3: первым в MMH идёт древнее, корневое или неверное значение (题 «лоб», 被 «постельное бельё», 汽 «бензин»).
+    # Викторина HSK берёт первый смысл (до «;») — английский и русский в одном порядке
+    "汽": ("steam, vapor; gas", "пар; газ"),
+    "衣": ("clothes, clothing; cover, coating", "одежда; покров, оболочка"),
+    "票": ("ticket; ballot; banknote", "билет; бюллетень; банкнота"),
+    "主": ("owner, master, host; main, principal; to be in charge of", "хозяин, владелец; главный, основной; руководить"),
+    "份": ("part, share, portion; measure word for portions and copies", "часть, доля, порция; счётное слово для порций и экземпляров"),
+    "室": ("room; office", "комната, помещение; кабинет"),
+    "永": ("forever, always", "вечно, всегда"),
+    "然": ("so, like that; right, correct", "так, таким образом; верный, правильный"),
+    "由": ("from; by, through; because of, due to", "от, из; через, посредством; из-за, по причине"),
+    "称": ("to call, to name; to weigh; balanced, fitting", "называть; взвешивать; соразмерный, подходящий"),
+    "运": ("to move, to transport; to use; luck, fortune", "двигать, перевозить; применять; удача, судьба"),
+    "近": ("near, close; recent; to approach", "близкий, рядом; недавний; приближаться"),
+    "青": ("blue or green; young", "сине-зелёный; молодой"),
+    "靠": ("to lean on, to lean against; to rely on; near, by", "опираться, прислоняться; полагаться на; у, возле"),
+    "题": ("topic, subject; question, problem; title", "тема; вопрос, задача; заголовок"),
+    "义": ("meaning, sense; justice, righteousness", "смысл, значение; справедливость, долг"),
+    "升": ("to rise, to go up; to promote; liter", "подниматься, повышаться; повышать в должности; литр"),
+    "及": ("and; to reach, to come up to; in time for", "и; достигать, доходить до; успевать"),
+    "希": ("to hope; rare, scarce", "надеяться; редкий"),
+    "张": ("measure word for sheets of paper and other flat things; to open, to spread", "счётное слово для листов бумаги и других плоских предметов; раскрывать, растягивать"),
+    "念": ("to read aloud; to study at school; to miss, to think of", "читать вслух; учиться (в школе); скучать, вспоминать"),
+    "总": ("always; general, overall, total; chief", "всегда; общий, итоговый; главный"),
+    "敢": ("to dare; brave, bold", "сметь, осмеливаться; смелый"),
+    "消": ("to disappear, to vanish; to eliminate, to dispel; news (in 消息)", "исчезать; устранять, рассеивать; весть (в 消息)"),
+    "示": ("to show, to indicate, to reveal; altar (as a radical)", "показывать, указывать; алтарь (как ключ)"),
+    "被": ("passive marker (by); quilt, blanket; to cover", "служебное слово пассива; одеяло; покрывать"),
+    "险": ("danger, dangerous; narrow pass", "опасность, опасный; узкий проход"),
+    "迷": ("to be lost, to be confused; fan, enthusiast; to charm", "заблудиться, запутаться; поклонник, любитель; очаровывать"),
+    "各": ("each, every; various", "каждый, всякий; разные"),
+    "育": ("to raise, to bring up, to educate; to give birth", "растить, воспитывать; рожать"),
+    "厂": ("factory, workshop, plant; cliff (as a radical)", "фабрика, завод, мастерская; утёс (как ключ)"),
+    "处": ("place, location; department, office; to get along with, to deal with", "место; отдел, бюро; ладить, обходиться с"),
+    # HSK 4–7: значение, с которым знак встречается в словах уровня, а не редкое первое в MMH
+    "菌": ("bacterium, germ; fungus, mushroom", "бактерия, микроб; гриб"),
+    "钻": ("to drill, to bore; to get into; diamond", "сверлить; пробираться, залезать; алмаз"),
+    "仆": ("servant; to fall forward", "слуга; падать ничком"),
+    "幢": ("measure word for buildings; banner, curtain", "счётное слово для зданий; знамя, занавес"),
+    "框": ("frame; door frame; framework", "рама, рамка; дверная коробка; каркас"),
     # в MMH просто «table» и «spring»: такой ключ в ru.json перевёл бы и слова (谱 «table», 弹簧 «spring»)
     "丌": ("low table, stand", "столик, подставка"),
     "氿": ("spring of water", "родник"),
@@ -445,15 +531,18 @@ def main():
     def build(defs, slim):
         out = []
         for pd in defs:
-            parsed = []
-            for w in segment(pd["zh"], words):
+            parsed, seg = [], segment(pd["zh"], words)
+            han = lambda i: seg[i] if 0 <= i < len(seg) and re.match(r"[\u4e00-\u9fff]", seg[i][0]) else ""
+            for i, w in enumerate(seg):
                 if not re.match(r"[\u4e00-\u9fff]", w[0]):
                     parsed.append({"word": w, "punct": True})
                     continue
                 entry = {"word": w, "chars": list(w)}
                 if not slim:
                     entry["cedict"] = [dict(e, defs_ru=[tr.get(x, x) for x in e["defs"]]) for e in words.get(w, [])[:2]]
-                syl = words[w][0]["pinyin"].split() if w in words else []
+                syl = context_reading(w, han(i - 1), han(i + 1), pd["zh"]) or (words[w][0]["pinyin"].split() if w in words else [])
+                if len(w) == 1 and syl and (w, syl[0]) in READING_GLOSS:
+                    entry["gloss"], entry["gloss_ru"] = READING_GLOSS[w, syl[0]]
                 if len(syl) == len(w):  # чтение в контексте слова (好 hǎo/hào, 了 le/liǎo)
                     entry["pinyin"] = syl
                 parsed.append(entry)
