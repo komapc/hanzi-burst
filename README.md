@@ -344,10 +344,19 @@ wrangler secret put IP_HASH_SECRET        # openssl rand -base64 32; ключ HM
 
 | Событие | Что происходит |
 |---|---|
-| PR | сборка + браузерные тесты + `wrangler deploy --dry-run`, ничего не публикуется; отдельно `check.yml` — синтаксис, JSON, unit-тесты |
+| PR | сборка + браузерные тесты + `wrangler deploy --dry-run`, на прод ничего не выкатывается; отдельно `check.yml` — синтаксис, JSON, unit-тесты. Если PR меняет воркер (`worker/`, `wrangler.toml`, `deploy.yml`, `scripts/smoke_translate.sh`) — ещё проверка воркера, см. ниже |
 | push в `main` | сборка + браузерные тесты + деплой на hanzi.lipu.dev, проверка, что сайт отдаёт zip расширения нужной версии |
 | push тега `v*` | то же + выпуск расширения в Chrome Web Store и AMO (`extension-release.yml`) |
 | Actions → deploy → Run workflow | передеплой текущего `main` |
+
+**Проверка воркера в PR.** `--dry-run` не обращается к Gemini, поэтому модель или `generationConfig`, которые Gemini
+не принимает, проходили CI и ломали перевод уже на проде (12-21, #131). PR, который меняет воркер, загружает его
+версию через `wrangler versions upload`: трафика на ней нет, прод остаётся на текущей. Потом `scripts/smoke_translate.sh`
+отправляет на её превью-адрес один перевод и ждёт 200 с непустым `translation`. Эта версия выполняет код PR с настоящими
+секретами воркера и прод-D1, её адрес виден в публичном логе Actions, лимиты у неё те же, что у сайта. Каждый такой
+прогон — один вызов Gemini; `/api/explain` не проверяется (он пишет запоминалку в D1). В PR из форков и от Dependabot
+секретов нет, и проверка пропускается. Такие версии нельзя выкатывать вручную (`wrangler versions deploy`): выкатывает
+только push в `main`.
 
 Сборка — `scripts/build_all.sh`: `build_shards.py` → `build_ja_shards.py` → `build_kanji_shards.py` → `build_static.py`
 → `build_extension.py --zip` → `minify.py` (terser через npx сжимает `script.js`, `ja.js`, `footer.js` и инлайн-скрипты
