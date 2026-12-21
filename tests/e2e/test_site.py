@@ -837,6 +837,12 @@ class Site(unittest.TestCase):
         self.assertEqual([c for c in sorted(seen) if c in allc and allc[c].get("definition") and not allc[c].get("definition_ru")], [])
         self.assertEqual([c for c in sorted(seen) if ((allc.get(c) or {}).get("etymology") or {}).get("hint") and not allc[c]["etymology"].get("hint_ru")], [])
 
+    def test_every_hsk_1_to_3_character_has_a_phrase(self):   # 67 had none; 媒: Tatoeba has no usable sentence
+        levels = json.loads((SITE / "data/hsk.json").read_text(encoding="utf-8"))
+        text = "".join(p["zh"] for p in json.loads((SITE / "pool.json").read_text(encoding="utf-8")))
+        text += "".join(p["zh"] for p in json.loads((SITE / "phrase.json").read_text(encoding="utf-8"))["phrases"])
+        self.assertEqual([c for lv in "123" for c in levels[lv] if c not in text], ["媒"])
+
     # ---- first visit ----
     def test_tour_tip_sits_on_top_of_the_card(self):                # desktop grid used to drop it below #info
         self.open("?lang=en&p=0", tour=True)
