@@ -11,10 +11,12 @@
 Сырые данные: data/raw/kaikki/zh_examples.jsonl (потоковая выжимка из
 kaikki.org/dictionary/Chinese/kaikki.org-dictionary-Chinese.jsonl).
 """
-import argparse, json, re
+import argparse, json, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+from clean_pool import REJECT  # noqa: E402
 # сайт для новичков: грубую лексику в пул не берём
 VULGAR_EN = re.compile(r"\b(fuck\w*|shit\w*|bitch\w*|cunt|dick|cock|pussy|whore|slut|asshole|my ass|bastard|nigg\w*)\b", re.I)
 VULGAR_ZH = re.compile(r"你妈(?!妈)|他妈(?!妈)|妈了个|老母|操你|傻逼|屌")
@@ -25,7 +27,7 @@ IS_HAN = lambda c: '一' <= c <= '鿿'
 def candidates():
     core = set(json.load(open(ROOT / "site/phrase.json", encoding="utf-8"))["chars"])
     have = {p["zh"] for p in json.load(open(ROOT / "data/phrases.json", encoding="utf-8"))}
-    have |= {p["zh"] for p in json.load(open(ROOT / "data/pool.json", encoding="utf-8"))}
+    have |= {p["zh"] for p in json.load(open(ROOT / "data/pool.json", encoding="utf-8"))} | set(REJECT)
     seen, out = set(), []
     for l in open(ROOT / "data/raw/kaikki/zh_examples.jsonl", encoding="utf-8"):
         r = json.loads(l)

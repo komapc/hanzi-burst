@@ -894,24 +894,6 @@
   "source": "wiktionary"
  },
  {
-  "zh": "干掉他！",
-  "ru": "Убей его!",
-  "en": "Kill him!",
-  "source": "wiktionary"
- },
- {
-  "zh": "谁干走了我的笔？！",
-  "ru": "Кто украл мою ручку?!",
-  "en": "Who stole my pen?!",
-  "source": "wiktionary"
- },
- {
-  "zh": "信不信我干你？",
-  "ru": "Хочешь, я с тобой разберусь?",
-  "en": "Believe it or not, I'll sort you out .",
-  "source": "wiktionary"
- },
- {
   "zh": "你会说几种语言？",
   "ru": "На скольких языках ты говоришь?",
   "en": "How many languages do you speak?",
@@ -2358,12 +2340,6 @@
   "source": "wiktionary"
  },
  {
-  "zh": "他去年自杀了。",
-  "ru": "В прошлом году он покончил с собой.",
-  "en": "He took his own life last year.",
-  "source": "wiktionary"
- },
- {
   "zh": "我们到时候再说吧。",
   "ru": "Тогда и посмотрим.",
   "en": "Let's wait and see.",
@@ -2661,12 +2637,6 @@
   "zh": "我还有很多东西要学。",
   "ru": "Мне ещё многому надо научиться.",
   "en": "I still have a lot to learn.",
-  "source": "wiktionary"
- },
- {
-  "zh": "你不是个东西！",
-  "ru": "Ты ничтожество!",
-  "en": "You're good for nothing!",
   "source": "wiktionary"
  },
  {
@@ -3426,18 +3396,6 @@
   "source": "wiktionary"
  },
  {
-  "zh": "这部电影好看的一米！",
-  "ru": "Этот фильм просто класс!",
-  "en": "This movie is awesome!",
-  "source": "wiktionary"
- },
- {
-  "zh": "这部电影好看的一比！",
-  "ru": "Этот фильм просто класс!",
-  "en": "This movie is awesome!",
-  "source": "wiktionary"
- },
- {
   "zh": "女士们，先生们，晚上好！",
   "ru": "Дамы и господа, добрый вечер!",
   "en": "Ladies and gentlemen: good evening!",
@@ -3594,27 +3552,9 @@
   "source": "wiktionary"
  },
  {
-  "zh": "那个美女是个飞机场。",
-  "ru": "У этой красивой девушки плоская грудь.",
-  "en": "That pretty girl is flat-chested.",
-  "source": "wiktionary"
- },
- {
-  "zh": "他脑子有病。",
-  "ru": "У него не все дома.",
-  "en": "He's out of his mind.",
-  "source": "wiktionary"
- },
- {
   "zh": "都是因为他，我睡不着。",
   "ru": "Я не мог уснуть из-за него.",
   "en": "I couldn't sleep because of him.",
-  "source": "wiktionary"
- },
- {
-  "zh": "你会死得很难看。",
-  "ru": "Ты плохо кончишь.",
-  "en": "You will die a miserable death. (slang)",
   "source": "wiktionary"
  },
  {
@@ -3822,12 +3762,6 @@
   "source": "wiktionary"
  },
  {
-  "zh": "你很机车。",
-  "ru": "Ты такой надоедливый.",
-  "en": "You're such a pain in the ass.",
-  "source": "wiktionary"
- },
- {
   "zh": "人不会多的。",
   "ru": "Людей будет немного.",
   "en": "There won't be too many people.",
@@ -3900,12 +3834,6 @@
   "source": "wiktionary"
  },
  {
-  "zh": "你去死吧！",
-  "ru": "Иди к чёрту!",
-  "en": "Go to hell!",
-  "source": "wiktionary"
- },
- {
   "zh": "让我再好好儿想想。",
   "ru": "Дай мне ещё хорошенько подумать.",
   "en": "Let me think it over again carefully.",
@@ -3939,12 +3867,6 @@
   "zh": "穿过马路，一直向前走。",
   "ru": "Перейди улицу и иди прямо.",
   "en": "Cross the street and go straight ahead.",
-  "source": "wiktionary"
- },
- {
-  "zh": "你识条毛！",
-  "ru": "Ты ничего не знаешь!",
-  "en": "You know nothing!",
   "source": "wiktionary"
  },
  {
@@ -4089,12 +4011,6 @@
   "zh": "她对你有点意思。",
   "ru": "Ты ей немного нравишься.",
   "en": "She likes you (and is interested in dating with you).",
-  "source": "wiktionary"
- },
- {
-  "zh": "看三小？",
-  "ru": "Чего уставился?",
-  "en": "What the hell are you looking at?",
   "source": "wiktionary"
  },
  {
@@ -4414,13 +4330,6 @@
   "zh": "上上次跟我同房间的",
   "ru": "Тот, кто жил со мной в одной комнате в позапрошлый раз",
   "en": "The one who shared a room with me the time before last",
-  "source": "commonvoice",
-  "mt": true
- },
- {
-  "zh": "所以我跟你同房吗？",
-  "ru": "Значит, я в одной комнате с тобой?",
-  "en": "So am I sharing a room with you?",
   "source": "commonvoice",
   "mt": true
  },
@@ -5135,13 +5044,6 @@
   "zh": "我昨天遇到九九九",
   "ru": "Вчера я встретил девятьсот девяносто девять",
   "en": "Yesterday I ran into nine hundred ninety-nine",
-  "source": "commonvoice",
-  "mt": true
- },
- {
-  "zh": "他们都射一射就死了",
-  "ru": "Они все умерли, едва выстрелив",
-  "en": "They all died right after they fired",
   "source": "commonvoice",
   "mt": true
  },
@@ -10700,12 +10602,6 @@
   "ru": "У вас три кота.",
   "en": "You have three cats.",
   "source": "tatoeba #1440406"
- },
- {
-  "zh": "妈的！真不错！",
-  "ru": "Черт подери! Это неплохо!",
-  "en": "Damn! It's not bad!",
-  "source": "tatoeba #334418"
  },
  {
   "zh": "也借我用吧！",

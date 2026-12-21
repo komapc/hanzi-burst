@@ -132,8 +132,17 @@ class Pool(unittest.TestCase):
     def test_read_and_rejected_phrases_stay_out(self):
         import build_tatoeba_pool
         self.assertIn("509684", build_tatoeba_pool.SKIP_IDS)
-        rejected = {"他为什么看上去很黑？", "什么是非死不可？", "要么你去，要么我去。"}
+        rejected = {"他为什么看上去很黑？", "什么是非死不可？", "要么你去，要么我去。", "妈的！真不错！"}
         self.assertFalse(rejected & {p["zh"] for p in self.pool})
+
+    def test_rude_phrases_stay_out(self):   # Wiktionary and Common Voice; in both pool files
+        import clean_pool
+        self.assertIn("信不信我干你？", clean_pool.REJECT)
+        for f in ("data/pool.json", "site/pool.json"):
+            zh = {p["zh"] for p in json.loads((ROOT / f).read_text(encoding="utf-8"))}
+            self.assertFalse(set(clean_pool.REJECT) & zh, f)
+        for zh in clean_pool.REJECT:   # a re-fetch followed by clean_pool.py drops them again
+            self.assertFalse(clean_pool.is_phrase({"zh": zh, "en": "It is a phrase.", "source": "wiktionary"}), zh)
 
     def test_pinned_phrases_cover_their_characters(self):   # HSK 1–3 characters that had no phrase
         import build_tatoeba_pool
