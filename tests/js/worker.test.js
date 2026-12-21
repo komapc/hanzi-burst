@@ -54,6 +54,21 @@ test('the extension may call translate (its Origin is not the site)', async () =
   assert.equal((await r.json()).translation, 'water');
 });
 
+// Gemini 3.x answers 400 INVALID_ARGUMENT to thinkingBudget (that broke prod translate on 12-21); 2.x needs it to switch thinking off.
+test('thinking is kept minimal in the form the model accepts', async () => {
+  const sent = {};
+  for (const model of ['gemini-3.5-flash-lite', 'gemini-2.5-flash']) {
+    gemini = async (url, init) => { sent[model] = [url, JSON.parse(init.body).generationConfig.thinkingConfig];
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"translation": "water"}' }] } }] })); };
+    const { env } = fakeEnv();
+    env.GEMINI_MODEL = model;
+    assert.equal((await worker.fetch(post('/api/translate', { zh: '水', lang: 'en' }), env)).status, 200, model);
+  }
+  assert.ok(sent['gemini-3.5-flash-lite'][0].includes('/models/gemini-3.5-flash-lite:generateContent'));
+  assert.deepEqual({ ...sent['gemini-3.5-flash-lite'][1] }, { thinkingLevel: 'minimal' });
+  assert.deepEqual({ ...sent['gemini-2.5-flash'][1] }, { thinkingBudget: 0 });
+});
+
 test('mnemonics are not cached by the browser: a new one shows after reload', async () => {
   const r = await worker.fetch(new Request(SITE + '/api/mnemonics?ch=水&lang=en'), fakeEnv().env);
   assert.equal(r.headers.get('Cache-Control'), 'no-cache');

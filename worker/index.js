@@ -167,6 +167,11 @@ ${data}
 Ответ строго JSON / Reply strictly as JSON: {"mnemonic": "..."}`;
 }
 
+// «Размышления» модели съедают maxOutputTokens, и ответ приходит пустым, поэтому сводим их к минимуму.
+// Gemini 2.x выключает их через thinkingBudget: 0. Модели 3.x этого поля не принимают (400 INVALID_ARGUMENT):
+// у них thinkingLevel, и «minimal» — почти без размышлений.
+const thinkingConfig = model => /^gemini-2\./.test(model) ? { thinkingBudget: 0 } : { thinkingLevel: 'minimal' };
+
 async function askGemini(env, prompt, { field = 'mnemonic', temperature = 0.9, maxOutputTokens = 600 } = {}) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${env.GEMINI_MODEL}:generateContent`;
   const r = await fetch(url, {
@@ -174,8 +179,7 @@ async function askGemini(env, prompt, { field = 'mnemonic', temperature = 0.9, m
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
     body: JSON.stringify({
       contents: [{ parts: [{ text: prompt }] }],
-      // thinkingBudget 0: иначе «размышления» модели съедают maxOutputTokens и ответ приходит пустым
-      generationConfig: { responseMimeType: 'application/json', temperature, maxOutputTokens, thinkingConfig: { thinkingBudget: 0 } },
+      generationConfig: { responseMimeType: 'application/json', temperature, maxOutputTokens, thinkingConfig: thinkingConfig(env.GEMINI_MODEL) },
     }),
   });
   if (!r.ok) throw new Error('llm http ' + r.status + ' ' + (await r.text()).slice(0, 200));
