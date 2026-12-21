@@ -88,7 +88,7 @@ PINYIN_OVERRIDES = {
     "卷": ["juàn", "juǎn"], "率": ["shuài", "lǜ"], "咳": ["ké", "hāi"], "丧": ["sāng", "sàng"], "咽": ["yān", "yàn"],
     "哄": ["hǒng", "hōng"], "杠": ["gàng", "gāng"], "茄": ["qié", "jiā"], "菌": ["jūn", "jùn"], "钻": ["zuān", "zuàn"],
     "仆": ["pú", "pū"], "刨": ["bào", "páo"], "吭": ["háng", "kēng"], "幢": ["zhuàng", "chuáng"], "拓": ["tuò", "tà"],
-    "豁": ["huò", "huō"], "贾": ["gǔ", "jiǎ"], "遛": ["liù", "liú"], "翘": ["qiáo", "qiào"],
+    "豁": ["huò", "huō"], "贾": ["gǔ", "jiǎ"], "遛": ["liù", "liú"], "翘": ["qiáo", "qiào"], "脏": ["zāng", "zàng"],
     # в MMH чтение неверное: 似 sì (shì только в 似的), 尽 jìn «исчерпывать», 绩 jì, 嗦 suō, 掺 chān, 框 kuàng, 脊 jǐ
     "似": ["sì", "shì"], "尽": ["jìn", "jǐn"], "绩": ["jì"], "嗦": ["suō"], "掺": ["chān"], "框": ["kuàng"], "脊": ["jǐ"],
 }
@@ -101,7 +101,8 @@ ZHI_ONLY_BEFORE = set("会能是有要想好")
 # 倒 отдельным словом: dào «наливать, переворачивать; зато» по словарю, dǎo «падать» перед 在/下 (树倒在了地上)
 DAO_FALL_BEFORE = set("在下")
 # проверенные вручную фразы, где правило выше ошибается: 倒时差 dǎo
-PHRASE_READINGS = {("我时差还没倒过来呢。", "倒"): "dǎo"}
+# 干 отдельным словом во фразах почти всегда gàn «делать» (干什么), а в 衬衫还没干 — gān «сухой»
+PHRASE_READINGS = {("我时差还没倒过来呢。", "倒"): "dǎo", ("我的衬衫还没干。", "干"): "gān"}
 # значение отдельного слова, когда его чтение не первое у знака: иначе под 一只猫 стояло бы «только» (значение знака),
 # а у CEDICT для 只 zhī первая статья — «начинающее созревать зерно»
 READING_GLOSS = {
@@ -109,6 +110,7 @@ READING_GLOSS = {
     ("得", "de"): ("structural particle after a verb: how, how much", "служебная частица после глагола: как, насколько"),
     ("地", "de"): ("structural particle before a verb (-ly)", "служебная частица перед глаголом (-о, -и)"),
     ("干", "gàn"): ("to do, to work", "делать, работать"),
+    ("干", "gān"): ("dry", "сухой"),
     ("子", "zi"): ("noun suffix", "суффикс существительного"),
     ("倒", "dào"): ("to pour; upside down; but, actually", "наливать; вверх дном; зато, всё-таки"),
 }
@@ -217,7 +219,7 @@ def load_cedict():
         if d.get("pinyin"):
             main_py[d["character"]] = d["pinyin"][0]
     # во фразах чаще «длинный», служебное 得 и частица 吧 (все 52 случая в пуле), чем первое чтение MMH
-    main_py.update({"长": "cháng", "得": "de", "吧": "ba", "只": "zhǐ"})
+    main_py.update({"长": "cháng", "得": "de", "吧": "ba", "只": "zhǐ", "脏": "zāng"})
     variant = re.compile(r"^(old |archaic |Japanese |erroneous |unofficial )?variant of |^used in ")
     for simp, es in words.items():
         if len(es) > 1:
@@ -371,6 +373,7 @@ DEFINITION_OVERRIDES = {
     "眼": ("eye; eyelet, hole, opening", "глаз; ушко, дырка, отверстие"),
     "离": ("to leave, to part from; away from, distant from", "покидать, расставаться; от (о расстоянии), вдали от"),   # в MMH «rare beast»
     "干": ("dry; to do, to work; trunk, main part", "сухой; делать, работать; ствол, основа"),
+    "脏": ("dirty, filthy; internal organ", "грязный; внутренний орган"),   # в MMH первым «внутренние органы» (zàng)
     "会": ("can, to know how to; to meet; meeting; association", "уметь, мочь; встречаться; собрание; общество"),
     "要": ("to want; to need; must, should; important, essential", "хотеть; нуждаться; надо, следует; важный, главный"),
     "想": ("to think; to want, would like to; to miss", "думать; хотеть; скучать по"),

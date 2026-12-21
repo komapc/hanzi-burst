@@ -39,7 +39,7 @@ class TraditionalOnly(unittest.TestCase):
 class HeadlineReading(unittest.TestCase):
     # the first reading belongs to the first meaning (MMH: 只 zhī next to «only», 长 zhǎng next to «long»)
     FIRST = {"只": "zhǐ", "长": "cháng", "干": "gān", "倒": "dǎo", "吧": "ba", "呢": "ne", "漂": "piāo", "似": "sì",
-             "尽": "jìn", "绩": "jì", "卷": "juàn", "率": "shuài", "咳": "ké", "茄": "qié"}
+             "尽": "jìn", "绩": "jì", "卷": "juàn", "率": "shuài", "咳": "ké", "茄": "qié", "脏": "zāng"}
 
     def test_overrides(self):
         for ch, py in self.FIRST.items():
@@ -75,6 +75,10 @@ class ContextReading(unittest.TestCase):
         self.assertEqual(breakdown.context_reading("倒", "", "了"), ["dào"])         # 倒了一杯水
         self.assertEqual(breakdown.context_reading("倒", "没", "过来", "我时差还没倒过来呢。"), ["dǎo"])   # 倒时差
 
+    def test_gan_dry(self):   # 干 alone is gàn «to do» (干什么) everywhere in the pool except this shirt
+        self.assertEqual(breakdown.context_reading("干", "没", "", "我的衬衫还没干。"), ["gān"])
+        self.assertIsNone(breakdown.context_reading("干", "没事", "", "我天天上班没事干。"))
+
     def test_other_words_use_the_dictionary(self):
         self.assertIsNone(breakdown.context_reading("好", "很", ""))
 
@@ -95,6 +99,7 @@ class ReviewedPhrases(unittest.TestCase):
         "那只狗像子弹飞走了。": "zhī", "黑猫在吃一只白老鼠。": "zhī", "写字台下是一只苹果。": "zhī", "我只睡了三个小时觉。": "zhǐ",
         "我时差还没倒过来呢。": "dǎo", "我只会说一点法语。": "zhǐ", "我现在只想睡点觉。": "zhǐ", "我们只做维族式的饭菜。": "zhǐ",
         "那只鸟是什么？": "zhī", "我只知道我什么都不知道。": "zhǐ",
+        "那只猫相当地胖。": "zhī", "我昨天买了这只猪。": "zhī",
     }
     CANTONESE = {"呢只字点解？", "只只手机贵到着火！"}   # not Mandarin: a separate fix (Wiktionary phrases)
 
@@ -129,6 +134,21 @@ class Pool(unittest.TestCase):
         self.assertIn("509684", build_tatoeba_pool.SKIP_IDS)
         rejected = {"他为什么看上去很黑？", "什么是非死不可？", "要么你去，要么我去。"}
         self.assertFalse(rejected & {p["zh"] for p in self.pool})
+
+    def test_pinned_phrases_cover_their_characters(self):   # HSK 1–3 characters that had no phrase
+        import build_tatoeba_pool
+        src = {p.get("source"): p["zh"] for p in json.loads((ROOT / "data/pool.json").read_text(encoding="utf-8"))}
+        built = {p["zh"] for p in self.pool}
+        for cid, chars in build_tatoeba_pool.PINNED.items():
+            zh = src.get(f"tatoeba #{cid}")
+            self.assertTrue(zh and all(c in zh for c in chars) and zh in built, (cid, chars))
+
+    def test_pinned_phrases_read_in_context(self):   # read by hand; the dictionary's first reading was wrong for 脏 and 干
+        want = {"她想洗脏衣服。": ("脏", "zāng"), "我的衬衫还没干。": ("干", "gān"),
+                "警察调查事故的原因。": ("调查", "diào chá"), "空调坏了。": ("空调", "kōng tiáo")}
+        got = {p["zh"]: p["words"] for p in self.pool if p["zh"] in want}
+        for zh, (w, py) in want.items():
+            self.assertIn(py, [" ".join(x["pinyin"]) for x in got[zh] if x["word"] == w], zh)
 
     def test_no_duplicates(self):
         zh = [p["zh"] for p in self.pool]

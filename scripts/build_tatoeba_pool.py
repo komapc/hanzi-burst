@@ -10,6 +10,7 @@ Wiktionary / Common Voice остаются. Курируемые фразы (dat
 
 --keep-old: старые записи не удаляются, к пулу добавляются только новые фразы из тех, что выбрала бы пересборка.
 Так у старых фраз остаются страницы /p/<sha1> и место в «виденных» у посетителей (по ним считается номер фразы).
+PINNED: фразы для знаков HSK 1–3, которых не было ни в одной фразе; добавляются при любой пересборке.
 
   python3 -I scripts/build_tatoeba_pool.py [--top 1300] [--keep-old] [--dry-run]
 После: python3 -I scripts/clean_pool.py && python3 -I scripts/breakdown.py data/phrases.json site/phrase.json data/pool.json
@@ -40,6 +41,24 @@ SKIP_IDS = {
     "9535995",    # 你最喜欢的甜点是什么？ — русский перевод «у них» вместо «твой»
     "5685890",    # 汤姆不知道该做什么吗？ — русский перевод «Том знал»
     "411253",     # 要么你去，要么我去。 — разбивается как 要么|我去 со сленговым «what the...!»
+}
+# Знаки HSK 1–3, которых не было ни в одной фразе: предложения выбраны и прочитаны вручную.
+# Знак стоит в своём слове HSK и в своём чтении, перевод сверен с китайским, разбиение на слова проверено
+# (не 读经|济, 我等|不及, 层楼 «многоэтажное здание»). Им не нужен топ-N по частоте, остальные фильтры те же.
+# Добавляются при любой пересборке. 媒 нет: единственное подходящее предложение (媒体抹黑了他的名誉) переведено
+# «stuck a shiv into his reputation».
+PINNED = {
+    "6956997": "净", "8932580": "楼", "5660517": "层", "334262": "爷", "11837314": "绍", "409456": "页",
+    "389376": "检", "1363308": "级", "1695420": "称", "1289054": "饱", "1020422": "绿颜", "333218": "态",
+    "13889025": "段", "343433": "绩", "10258113": "吹", "9958369": "篮", "471112": "组", "866754": "脏", "689562": "喊",
+    "405263": "凉", "2309573": "饺", "5911762": "筷", "2680376": "晨", "717310": "亿", "4625757": "阴",
+    "1743571": "录", "9958252": "及", "461682": "补", "2629584": "华", "9969966": "采", "10871959": "彩",
+    "2255509": "厂", "4621040": "朝", "10182717": "衬衫", "405042": "功", "476609": "乡", "4267327": "初",
+    "1411666": "输", "5091518": "积", "1670395": "调", "7773214": "调",   # diào (调查) и tiáo (空调)
+    "389806": "势技", "1883635": "范", "5581693": "订", "817296": "裤", "817374": "防", "13953446": "胖",
+    "10054257": "沙", "472272": "状", "811274": "娘", "8869384": "挂", "380863": "庆", "344205": "武",
+    "2027916": "伟", "3377875": "龙", "466153": "币", "782129": "础", "465873": "烈", "9956384": "训",
+    "10340656": "济", "616207": "营", "345956": "齐", "2938685": "宣", "3685211": "猪",
 }
 
 
@@ -78,11 +97,16 @@ def main():
     shortest = lambda ids, tab: min((tab[i] for i in ids if i in tab), key=len, default=None)
 
     by_level = {n: [] for n in QUOTA}
+    pinned = {}
     for cid, text in cmn.items():
         if cid in SKIP_IDS or not ALLOWED.match(text) or BLOCK.search(text):
             continue
         han = [c for c in text if HAN.match(c)]
-        if not 4 <= len(han) <= 16 or any(c in trad or c not in mmh_chars or c not in allowed for c in han):
+        if not 4 <= len(han) <= 16 or any(c in trad or c not in mmh_chars for c in han):
+            continue
+        if cid in PINNED and all(c in text for c in PINNED[cid]) and links_eng.get(cid):
+            pinned[cid] = text
+        if any(c not in allowed for c in han):
             continue
         key = norm(text)
         if key in have or frozenset(key) in have_sets:
@@ -110,6 +134,18 @@ def main():
             have.add(key); have_sets.add(fs); n += 1
             picked.append({"zh": text, "ru": ru or None, "en": en, "source": f"tatoeba #{cid}"})
         print(f"HSK {lv}: кандидатов {len(items)}, взято {n}, с ru {sum(1 for p in picked[-n:] if p['ru']) if n else 0}")
+    lost = sorted(set(PINNED) - set(pinned))
+    if lost:
+        sys.exit(f"PINNED не прошли фильтры или пропали из Tatoeba: {lost}")
+    for cid in PINNED:   # в порядке таблицы, после квот
+        text, key = pinned[cid], norm(pinned[cid])
+        if key in have or frozenset(key) in have_sets:
+            continue
+        en = shortest(links_eng[cid], eng)
+        if not en:
+            sys.exit(f"PINNED #{cid}: нет английского перевода")
+        have.add(key); have_sets.add(frozenset(key))
+        picked.append({"zh": text, "ru": shortest(links_rus.get(cid, []), rus), "en": en, "source": f"tatoeba #{cid}"})
     print(f"Tatoeba: {len(picked)}; остальные в пуле: {len(keep)}")
     if a.dry_run:
         for p in picked[::150]:
