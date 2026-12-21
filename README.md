@@ -267,7 +267,10 @@ tatoeba.org по номеру в `source`), Wiktionary (CC BY-SA), Common Voice 
 
 `data/mnemonics_prefill.json` — по одной запоминалке (RU и EN) для каждого из 629 иероглифов, написаны моделью по правилам
 промпта Worker. Залиты в D1 (`mnemonics`, variant 1, `model = 'claude-sonnet-5-5 (prefill)'`, `prompt_version = 2`)
-через `INSERT OR IGNORE`; «Ещё вариант» по-прежнему просит Gemini.
+через `INSERT OR IGNORE`; «Ещё вариант» по-прежнему просит Gemini. Когда у знака меняется первое значение
+(`DEFINITION_OVERRIDES`), его заготовку надо переписать и в JSON, и в D1: 12-21 так переписаны 21 знак (题 运 票 示 室
+厂 衣 义 迷 育 处 丷 丨 机 着 呢 占 周 被 会 他) через `UPDATE … WHERE variant = 1 AND model = 'claude-sonnet-5-5 (prefill)'`,
+у новых строк `model = 'claude-opus-5-5 (prefill)'`. Прежние тексты — в истории git этого файла.
 
 ## Статические страницы и SEO
 
