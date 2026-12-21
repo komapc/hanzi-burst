@@ -4,7 +4,11 @@ name: deploy
 #   push to main    -> deploy
 #   push of tag v*  -> deploy (only if the tag is on main's current HEAD), then upload the extension to the
 #                      Chrome Web Store (extension-release.yml)
-#   pull_request    -> same build and browser tests, `wrangler deploy --dry-run` (nothing is published)
+#   pull_request    -> same build and browser tests, `wrangler deploy --dry-run` (nothing is deployed). A PR that
+#                      changes the Worker (worker/, wrangler.toml, this file, scripts/smoke_translate.sh) also uploads
+#                      a Worker version that gets no traffic and sends one translation through its preview URL.
+#                      That version runs the PR's code with the real Worker secrets and the prod D1, and its URL
+#                      shows in the public Actions log; the daily limits are the same as on the site.
 #
 # The build reads data/raw/ (dictionaries, gitignored). CI takes a pinned snapshot of the files it
 # needs from the GitHub release RAW_DATA_TAG; see README "Деплой" for how to refresh it.
@@ -44,6 +48,8 @@ jobs:
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2   # a PR's merge commit plus its base (HEAD^1): "Does this PR change the Worker?"
       # A tag on an older commit must not roll prod back: main's own run has deployed (or is deploying) newer code.
       # The live-zip check and extension-release still run and fail if the live zip's version doesn't match the tag.
       - name: Tag is main's HEAD
@@ -99,6 +105,34 @@ jobs:
         run: |
           npx --yes "wrangler@$WRANGLER_VERSION" deploy --dry-run --outdir dist
           unzip -l site/hanzi-burst-extension.zip | tail -1
+      # The dry run doesn't call Gemini, so a model or generationConfig that Gemini rejects passed CI and broke
+      # translations on prod (12-21, #131). A PR that changes the Worker therefore checks it on a real version.
+      - name: Does this PR change the Worker?
+        id: worker
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- worker wrangler.toml scripts/smoke_translate.sh .github/workflows/deploy.yml
+          then echo "changed=false" >> "$GITHUB_OUTPUT"; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+      # `versions upload` creates a version without deploying it: prod traffic stays on the current one.
+      # Forks and Dependabot get no secrets, so the check is skipped there.
+      - name: Translate through a Worker version that gets no traffic
+        if: github.event_name == 'pull_request' && steps.worker.outputs.changed == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          HB_BUILT: "1"
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.json
+          PR: ${{ github.event.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::notice::no CLOUDFLARE_API_TOKEN (a fork or Dependabot PR): the Worker smoke test is skipped"; exit 0
+          fi
+          npx --yes "wrangler@$WRANGLER_VERSION" versions upload --tag "pr-$PR" --message "PR #$PR ${HEAD_SHA::7}: CI smoke test, not deployed"
+          url=$(python3 -c 'import json, sys
+          print(next((e["preview_url"] for e in map(json.loads, filter(str.strip, open(sys.argv[1])))
+                      if e.get("type") == "version-upload" and e.get("preview_url")), ""))' "$WRANGLER_OUTPUT_FILE_PATH")
+          [ -n "$url" ] || { echo "::error::wrangler reported no preview URL for the version (preview_urls off?)"; exit 1; }
+          sh scripts/smoke_translate.sh "$url"
       - name: Deploy
         if: github.event_name != 'pull_request' && steps.head.outputs.deploy != 'false'
         env:
