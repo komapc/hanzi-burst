@@ -27,7 +27,9 @@ database_name = "hanzi-burst"
 database_id = "2e760b4f-cb72-4e82-96f1-470c590ae6fd"
 
 [vars]
-GEMINI_MODEL = "gemini-2.5-flash"
+# gemini-2.5-flash отключён 2026-12-01: Google перенаправляет его на gemini-3.5-flash-lite, её и закрепляем.
+# Не gemini-3.8-flash: там «размышления» не выключаются (минимум thinking_level "low") и съедают maxOutputTokens
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 EXPLAIN_DAILY_LIMIT = "15"      # новых запоминалок в сутки на пользователя (или IP)
 GLOBAL_DAILY_LIMIT = "300"      # на весь сайт в сутки — отдельно запоминалки и переводы (итого до 2×)
 
