@@ -784,6 +784,41 @@ class Site(unittest.TestCase):
         self.assertFalse(self.page.is_visible("#card"))
         self.assertEqual(self.page.evaluate("document.activeElement.dataset.ch"), ch.get_attribute("data-ch"))
 
+    # Phone: the card is a bottom sheet up to 72dvh tall; it used to cover the whole phrase (only the header stayed above it).
+    PHRASE_ABOVE_SHEET = """() => { const top = innerHeight - parseFloat(getComputedStyle(document.querySelector('#card')).maxHeight);
+        return [...document.querySelectorAll('#phrase .ch')].every(b => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= top; }); }"""
+
+    def tap(self, i):                      # a click without Playwright's scroll-into-view, like a finger on what is on screen
+        self.page.locator("#phrase .ch").nth(i).dispatch_event("click")
+
+    def test_phone_sheet_leaves_the_phrase_above_it(self):
+        self.page.set_viewport_size({"width": 375, "height": 667})
+        self.open()                                                  # 我想学汉字: two rows, fits above the sheet
+        self.tap(0)
+        self.page.wait_for_selector("#card.open")
+        self.page.wait_for_function(self.PHRASE_ABOVE_SHEET, timeout=3000)
+        self.page.wait_for_timeout(700)                              # the smooth scroll may still be running
+        y = self.page.evaluate("scrollY")
+        self.tap(4)                                                  # another character of the phrase: the page stays put
+        self.page.wait_for_function("document.querySelector('#phrase .ch.sel').dataset.ch === '字'")
+        self.page.wait_for_timeout(500)
+        self.assertEqual(self.page.evaluate("scrollY"), y)
+
+    def test_phone_sheet_shows_the_tapped_row_of_a_long_phrase(self):
+        phrases = json.loads((SITE / "phrase.json").read_text(encoding="utf-8"))["phrases"]
+        longest = max(range(len(phrases)), key=lambda i: len(phrases[i]["zh"]))
+        self.page.set_viewport_size({"width": 320, "height": 568})
+        self.open(phrase=longest)
+        self.assertGreater(self.page.evaluate("document.querySelector('#phrase').getBoundingClientRect().height"), 568 * .28)   # can't fit
+        n = self.page.locator("#phrase .ch").count()
+        for i in (0, n - 1):
+            self.page.evaluate("scrollTo(0, 0)")
+            self.tap(i)
+            self.page.wait_for_function("""() => { const s = document.querySelector('#phrase .ch.sel').getBoundingClientRect();
+                const top = innerHeight - parseFloat(getComputedStyle(document.querySelector('#card')).maxHeight);
+                return s.top >= 0 && s.bottom <= top; }""", timeout=3000)
+            self.page.click("#cardClose")
+
     def test_close_button_on_desktop(self):
         self.open("?open=" + quote("想") + "&lang=en")
         self.page.click("#cardClose")

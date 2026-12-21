@@ -1287,7 +1287,23 @@ function openKana(ch) {
   document.querySelectorAll('.ch').forEach(b => b.classList.toggle('sel', b.dataset.ch === ch));
   markWord(); sheetOpen();
 }
-function sheetOpen() { document.documentElement.classList.add('sheet'); $('#card').scrollTop = 0; $('#card').style.transform = ''; }
+function sheetOpen() { document.documentElement.classList.add('sheet'); $('#card').scrollTop = 0; $('#card').style.transform = ''; revealPhrase(); }
+// телефон: шторка занимает до 72dvh снизу и закрывала фразу целиком (над ней оставались шапка и выбор фразы).
+// Сдвигаем страницу так, чтобы над шторкой была вся фраза, а если она не влезает — строка с выбранным знаком.
+// Считаем от верха шторки во весь рост: её содержимое (запоминалки, «Где ещё») догружается и растёт.
+function revealPhrase() {
+  if (!matchMedia('(max-width:640px)').matches) return;
+  const a = document.activeElement, sel = a && a.matches && a.matches('#phrase .ch.sel') ? a : document.querySelector('#phrase .ch.sel');
+  if (!sel) return;                                     // открыли не из фразы (поиск, «Где ещё», ?open=)
+  const gap = 4, mh = parseFloat(getComputedStyle($('#card')).maxHeight);
+  const room = innerHeight - (mh > 0 ? mh : innerHeight * .72) - gap;     // до сюда фраза видна над шторкой
+  const p = $('#phrase').getBoundingClientRect(), s = sel.getBoundingClientRect();
+  const seen = r => r.top >= gap && r.bottom <= room;
+  if (p.height <= room - gap ? seen(p) : seen(s)) return;  // уже видно: страницу не дёргаем (нажали другой знак при открытой шторке)
+  let dy = p.top - gap;                                  // фраза — к верху экрана…
+  if (s.bottom - dy > room) dy = s.bottom - room;        // …а не влезла — так, чтобы выбранный знак был над шторкой
+  if (Math.abs(dy) > 1) scrollBy({ top: dy, behavior: 'smooth' });
+}
 function closeCard() {
   if (!$('#card').classList.contains('open')) return;
   rootCh = null; selected = null;
