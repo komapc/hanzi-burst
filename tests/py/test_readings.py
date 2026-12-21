@@ -143,6 +143,14 @@ class Pool(unittest.TestCase):
             zh = src.get(f"tatoeba #{cid}")
             self.assertTrue(zh and all(c in zh for c in chars) and zh in built, (cid, chars))
 
+    def test_pinned_phrases_have_russian(self):   # 49 had none in Tatoeba: a Russian visitor would see the English line
+        import build_tatoeba_pool
+        zh = {p["zh"] for p in json.loads((ROOT / "data/pool.json").read_text(encoding="utf-8"))
+              if (p.get("source") or "").removeprefix("tatoeba #") in build_tatoeba_pool.PINNED}
+        self.assertEqual(len(zh), len(build_tatoeba_pool.PINNED))
+        self.assertEqual([p["zh"] for p in self.pool if p["zh"] in zh and not p.get("ru")], [])
+        self.assertLessEqual(set(build_tatoeba_pool.PINNED_RU), set(build_tatoeba_pool.PINNED))
+
     def test_pinned_phrases_read_in_context(self):   # read by hand; the dictionary's first reading was wrong for 脏 and 干
         want = {"她想洗脏衣服。": ("脏", "zāng"), "我的衬衫还没干。": ("干", "gān"),
                 "警察调查事故的原因。": ("调查", "diào chá"), "空调坏了。": ("空调", "kōng tiáo")}

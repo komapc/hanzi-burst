@@ -207,7 +207,7 @@ python3 -m unittest discover -s tests/e2e -v
 Make Me a Hanzi (LGPL/Arphic), CC-CEDICT (CC BY-SA), Unicode/Unihan (Unicode License), cjkvi-ids (GPL, только
 вычисленные разборы отдельных знаков), HSK 3.0 (drkameleon/complete-hsk-vocabulary, MIT), JMdict и KANJIDIC2 (EDRDG,
 CC BY-SA 4.0), KanjiVG (Ulrich Apel, CC BY-SA 3.0), фразы и их переводы: Tatoeba (CC BY 2.0 FR, авторы указаны на
-tatoeba.org по номеру в `source`), Wiktionary (CC BY-SA), Common Voice (CC0). Атрибуция: страница `/about`
+tatoeba.org по номеру в `source`; русские переводы из `PINNED_RU` свои), Wiktionary (CC BY-SA), Common Voice (CC0). Атрибуция: страница `/about`
 (`site/about.html`) и `extension/NOTICE.txt` в пакете расширения.
 
 Лицензия MIT в [`LICENSE`](LICENSE) относится только к коду. Всё, что выведено из этих источников (`data/`,
@@ -238,9 +238,9 @@ tatoeba.org по номеру в `source`), Wiktionary (CC BY-SA), Common Voice 
   у старых фраз остаются страницы `/p/<sha1>` и место в «виденных» у посетителей (по ним считается номер текущей фразы).
   Прочитанные и отбракованные фразы (опечатки, неверный или оскорбительный перевод) — в `SKIP_IDS` по номеру Tatoeba.
   Знаки HSK 1–3, которых не было ни в одной фразе, получили по фразе из `PINNED`: номера Tatoeba выбраны и прочитаны
-  вручную (знак в своём слове и чтении, перевод и разбиение на слова проверены), топ-1300 к ним не применяется, при
-  пересборке они добавляются всегда. Без фразы остался только 媒: в Tatoeba нет подходящего предложения
-  (e2e-тест `test_every_hsk_1_to_3_character_has_a_phrase`).
+  вручную (обычное чтение и значение знака, перевод и разбиение на слова проверены), топ-1300 к ним не применяется, при
+  пересборке они добавляются всегда. Если в Tatoeba нет русского перевода, он свой, в `PINNED_RU`. Без фразы остался
+  только 媒: в Tatoeba нет подходящего предложения (e2e-тест `test_every_hsk_1_to_3_character_has_a_phrase`).
   Дополнительно — `fetch_wiktionary.py` и `fetch_commonvoice.py` (`--candidates` — только список). После любого `fetch_*.py`
   запускать `python3 -I scripts/clean_pool.py`: он убирает именные группы и обрывки.
 - Уровень слов — `data/raw/hsk/complete.json` через `scripts/hsk.py` (7 = уровни 7–9); `breakdown.py` кладёт `hsk` в каждую фразу.
