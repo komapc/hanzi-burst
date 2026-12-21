@@ -77,6 +77,20 @@ def cyr_reading(r):
     return cyr(plain, long=not ("." in r and plain.endswith("う")))
 
 
+def short_kun(kun, n=2):
+    """Первые n разных кун-чтений для заголовка и описания. KANJIDIC пишет чтение и его употребление в сложных словах
+    отдельно (手: て, て-, -て); без точки и дефисов это одно чтение, и «て, て» в заголовке — повтор."""
+    seen, out = set(), []
+    for k in kun:
+        plain = k.replace(".", "").strip("-")
+        if plain not in seen:
+            seen.add(plain)
+            out.append(k)
+        if len(out) == n:
+            break
+    return out
+
+
 def phrase_url(p):
     """Фраза из pool-ja.json на главной: ?mode=ja&z= открывает именно её, с курируемым переводом и японским разбором
     (?t= разбирал бы текст заново, без перевода, и при hanzi-textlang=zh — как китайский)"""
@@ -174,7 +188,7 @@ def build(SITE, page, breadcrumbs, E, gloss, first, BRAND, BASE, zh_chars, zh_al
     for ch, e in joyo.items():
         g, on, kun = e["g"], e.get("on") or [], e.get("kun") or []
         ru, en = e.get("ru") or "", ", ".join(e.get("en") or [])
-        rd_short = ", ".join([*on[:2], *(k.replace(".", "").strip("-") for k in kun[:2])])
+        rd_short = ", ".join([*on[:2], *(k.replace(".", "").strip("-") for k in short_kun(kun))])
         body = [f'<div class="big" lang="ja">{ch}</div><h1>Кандзи {JA(ch)} — {JA(E(rd_short))}</h1>']
         mean = ru_of(ch)
         if mean: body.append(f"<p><b>{E(mean)}</b></p>")
@@ -222,7 +236,7 @@ def build(SITE, page, breadcrumbs, E, gloss, first, BRAND, BASE, zh_chars, zh_al
             body.append(f"<p>Этот же знак в китайском: <a href='/c/{cid(ch)}' lang='zh'>{ch}</a> — пиньинь, разбор на ключи и китайские слова.</p>")
         mean = mean or first(en)
         on1 = ", ".join(f"{r} ({cyr_reading(r)})" for r in on[:2])
-        kun1 = ", ".join(f"{k.replace('.', '').strip('-')} ({cyr_reading(k)})" for k in kun[:2])
+        kun1 = ", ".join(f"{k.replace('.', '').strip('-')} ({cyr_reading(k)})" for k in short_kun(kun))
         title = f"Кандзи {ch} ({rd_short}): значение, чтения он и кун | {BRAND}"
         desc = f"Японский иероглиф (кандзи) {ch} — {mean}."
         if on1: desc += f" Онъёми: {on1}."

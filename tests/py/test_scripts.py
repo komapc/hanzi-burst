@@ -9,6 +9,7 @@ import breakdown  # noqa: E402
 import palladius  # noqa: E402
 from radical_names import NAMES, PICTURES  # noqa: E402
 from radical_pages import ru_plural  # noqa: E402
+from kanji_pages import short_kun  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -182,3 +183,13 @@ class OgTags(unittest.TestCase):
         import build_static
         with self.assertRaises(KeyError):
             build_static.page("t", "d", "/x", "", image="/other.png")
+
+
+class ShortKun(unittest.TestCase):                    # 手 had «て, て» in its title: て and て- are one reading
+    def test_skips_a_reading_that_differs_only_in_dashes(self):
+        self.assertEqual(short_kun(["て", "て-", "-て", "た-"]), ["て", "た-"])
+        self.assertEqual(short_kun(["かえ.す", "-かえ.す", "かえ.る", "-かえ.る"]), ["かえ.す", "かえ.る"])
+
+    def test_keeps_a_lone_reading_and_an_empty_list(self):
+        self.assertEqual(short_kun(["ね", "-ね"]), ["ね"])
+        self.assertEqual(short_kun([]), [])
