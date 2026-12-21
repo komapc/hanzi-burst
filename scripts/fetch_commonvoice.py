@@ -9,10 +9,12 @@
   python3 -I scripts/fetch_commonvoice.py --candidates out.json   # [{zh}] без перевода
   python3 -I scripts/fetch_commonvoice.py                         # дописать переведённые в data/pool.json
 """
-import argparse, json, re
+import argparse, json, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+from clean_pool import REJECT  # noqa: E402
 HAN = re.compile(r'^[一-鿿，。？！、；：]+$')
 IS_HAN = lambda c: '一' <= c <= '鿿'
 
@@ -20,7 +22,7 @@ IS_HAN = lambda c: '一' <= c <= '鿿'
 def candidates():
     core = set(json.load(open(ROOT / "site/phrase.json", encoding="utf-8"))["chars"])
     have = {p["zh"] for p in json.load(open(ROOT / "data/phrases.json", encoding="utf-8"))}
-    have |= {p["zh"] for p in json.load(open(ROOT / "data/pool.json", encoding="utf-8"))}
+    have |= {p["zh"] for p in json.load(open(ROOT / "data/pool.json", encoding="utf-8"))} | set(REJECT)
     out, seen = [], set()
     for f in ("cn.txt", "sentence-collector.txt"):
         for l in open(ROOT / "data/raw/commonvoice" / f, encoding="utf-8"):
